@@ -1,0 +1,142 @@
+# The structured C-mesh: transfinite blocks around the airfoil, its refinement band and its wake
+
+"""
+    write_structured!(g, m) -> airfoil curves
+
+The structured mesh: ten transfinite blocks, eleven behind a blunt trailing edge.
+
+The refinement band is `Refinement_offset` (`H_levels`) thick around the airfoil. Around the leading edge it is an
+arc of that radius around the origin, and behind the trailing edge it goes on along the wake line to the outlet. It
+has `N_refinement` nodes across, growing by `P_refinement` from the wall and from the wake line. Outside the band,
+the far-field blocks reach the limits y = ±Y_limits, the inlet and the outlet x = L, with `N_vertical` nodes
+growing by `P_vertical` outward. Along the airfoil the blocks are split at x = 0.07 chords, which makes the
+leading-edge spline (`N_inlet` nodes), and at the trailing edge (`N_airfoil_top`, `N_airfoil_bottom`). Behind the
+trailing edge the wake blocks have `N_shear` nodes growing by `P_shear` downstream.
+
+The inlet is the half circle of radius `C` from (0, -C) to (0, C), or the line x = X_inlet. With the straight inlet
+the far-field side of the leading-edge block is the polyline (0, Y_limits) → (X_inlet, Y_limits) →
+(X_inlet, -Y_limits) → (0, -Y_limits). The block keeps its four corners (it is transfinite with six curves), and its
+`N_inlet` nodes are spread over the three pieces by length. The grid lines of the block come from the small band
+arc, so they reach the inlet corners almost radially. The cells there have angles down to about
+atan(min(|X_inlet|, Y_limits) / max(|X_inlet|, Y_limits)): 45° for a square, 34° for (-3, 2).
+"""
+function write_structured!(g::GeoFile, m::MeshSetup)
+    a = m.airfoil
+    P = get_coordinates(a)
+    sharp = is_sharp(a)
+    te1, te2 = a.points.trailing_edge[1], a.points.trailing_edge[end]   # te2 == te1 for a sharp trailing edge
+    le1, le2 = a.points.leading_edge
+    af = write_airfoil!(g, a)
+
+    section(g, "Blocks")
+    # y of the wake line through the trailing-edge point i at x = s (the chord line turned by AoA, scaled by s)
+    wake_y(i, s) = "$s*(" * rot_y(P[i, 1], P[i, 2]) * ")"
+    # Far field: the limits are split at x = 0, chord and L (F0, F1, F2); W1, W2 end the wake line(s) at the outlet
+    F0t, F0b = point!(g, 0, "Y_limits"), point!(g, 0, "-Y_limits")
+    F1t, F1b = point!(g, "chord", "Y_limits"), point!(g, "chord", "-Y_limits")
+    F2t, F2b = point!(g, "L", "Y_limits"), point!(g, "L", "-Y_limits")
+    W1 = point!(g, "L", wake_y(te1, "L"))
+    W2 = sharp ? W1 : point!(g, "L", wake_y(te2, "L"))
+    O = point!(g, 0, 0)
+    # Refinement band: its edge at the arc (R0), above and below the trailing edge (R1) and at the outlet (R2)
+    R0t = point!(g, "Refinement_offset*Sin(AoA)", "Refinement_offset*Cos(AoA)")
+    R0b = point!(g, "-Refinement_offset*Sin(AoA)", "-Refinement_offset*Cos(AoA)")
+    R1t = point!(g, "chord*Cos(AoA)", wake_y(te1, "chord") * " + Refinement_offset")
+    R1b = point!(g, "chord*Cos(AoA)", wake_y(te2, "chord") * " - Refinement_offset")
+    R2t = point!(g, "L", wake_y(te1, "L") * " + Refinement_offset")
+    R2b = point!(g, "L", wake_y(te2, "L") * " - Refinement_offset")
+
+    # Curves, each in the direction its nodes grow
+    if m.curved
+        inlet = circle!(g, F0b, O, F0t)
+    else
+        It, Ib = point!(g, "X_inlet", "Y_limits"), point!(g, "X_inlet", "-Y_limits")
+        inlet = line!(g, Ib, It)
+        front = [line!(g, F0t, It), line!(g, F0b, Ib)]   # the limits ahead of x = 0
+    end
+    arc = circle!(g, R0b, O, R0t)
+    along_top = [line!(g, F0t, F1t), line!(g, R0t, R1t), af.top]
+    along_bottom = [line!(g, F0b, F1b), line!(g, R0b, R1b), af.bottom]
+    wake = [line!(g, F1t, F2t), line!(g, R1t, R2t), line!(g, te1, W1)]
+    sharp || push!(wake, line!(g, te2, W2))
+    append!(wake, [line!(g, R1b, R2b), line!(g, F1b, F2b)])
+    across_band = [line!(g, le1, R0t), line!(g, le2, R0b), line!(g, te1, R1t), line!(g, te2, R1b), line!(g, W1, R2t), line!(g, W2, R2b)]
+    to_far_field = [line!(g, R0t, F0t), line!(g, R0b, F0b), line!(g, R1t, F1t), line!(g, R1b, F1b), line!(g, R2t, F2t), line!(g, R2b, F2b)]
+    base = sharp ? nothing : line!(g, W1, W2)   # the wake behind a blunt base, at the outlet
+
+    # Blocks, by their corners (the curves between them are found)
+    blocks = [m.curved ? [F0t, R0t, R0b, F0b] : [F0t, R0t, R0b, F0b, Ib, It],   # leading edge, far field
+              [F0t, F1t, R1t, R0t], [F0b, F1b, R1b, R0b],                       # upper and lower surface, far field
+              [F1t, F2t, R2t, R1t], [F1b, F2b, R2b, R1b],                       # wake, far field
+              [R0t, le1, le2, R0b],                                             # leading edge, band
+              [R0t, R1t, te1, le1], [R0b, R1b, te2, le2],                       # upper and lower surface, band
+              [R1t, R2t, W1, te1], [R1b, R2b, W2, te2]]                         # wake, band
+    sharp || push!(blocks, [W1, W2, te2, te1])                                   # behind the blunt base
+    surfaces = [surface!(g, loop_through(g, b)) for b in blocks]
+
+    section(g, "Node distributions")
+    transfinite_curves!(g, m.curved ? [inlet, arc, af.le] : [arc, af.le], "N_inlet")
+    if !m.curved
+        emit(g, """
+        // Straight inlet: the N_inlet nodes of the leading-edge block are spread by length over the limits ahead of
+        // x = 0 (N_inlet_side each) and the inlet (N_inlet_front)
+        N_inlet_side = Max(2, Round((N_inlet - 1)*(-X_inlet)/(2*(-X_inlet) + 2*Y_limits)) + 1);
+        N_inlet_front = N_inlet - 2*(N_inlet_side - 1);
+        If (N_inlet_front < 2)
+          Error("AirfoilGmsh: N_inlet = %g is too small for the straight inlet (%g nodes left for it)", N_inlet, N_inlet_front);
+        EndIf
+        """)
+        transfinite_curves!(g, front, "N_inlet_side")
+        transfinite_curves!(g, [inlet], "N_inlet_front")
+    end
+    transfinite_curves!(g, along_top, "N_airfoil_top")
+    transfinite_curves!(g, along_bottom, "N_airfoil_bottom")
+    transfinite_curves!(g, across_band, "N_refinement", "P_refinement")
+    transfinite_curves!(g, to_far_field, "N_vertical", "P_vertical")
+    transfinite_curves!(g, wake, "N_shear", "P_shear")
+    sharp || transfinite_curves!(g, [af.te, base], "N_edge")
+    for s in surfaces
+        # the leading-edge block of the straight inlet has six curves: its corners are given
+        transfinite_surface!(g, s; corners = s == surfaces[1] && !m.curved ? [F0t, R0t, R0b, F0b] : nothing)
+    end
+    m.quad && recombine!(g, surfaces)
+    return airfoil_curves(af)
+end
+
+"""
+    check_structured_far_field(m)
+
+The far field must contain the refinement band: `Refinement_offset` around the leading edge, and above and below
+the trailing edge and the wake up to the outlet. With the straight inlet `Inlet` must also have enough nodes for
+the three pieces of the polyline, and a warning tells when its corners give skewed cells (see `write_structured!`).
+"""
+function check_structured_far_field(m::MeshSetup)
+    info, a = m.info, m.airfoil
+    x_in, y_lim = far_field_box(info)
+    ro = m.bl.H_levels
+    x_in < -ro || throw(ArgumentError("Structured mesh: the inlet x = $x_in must be ahead of the refinement arc around the leading edge " *
+                                      "(radius Refinement_offset = H_levels = $ro): move inlet_corner upstream"))
+    # heights of the band edge as the .geo writes them (the arc, and the wake line at x = chord and x = L)
+    P = get_coordinates(a)
+    y_at(i, s) = s * (-P[i, 1] * sind(info.AoA) + P[i, 2] * cosd(info.AoA))
+    te1, te2 = a.points.trailing_edge[1], a.points.trailing_edge[end]
+    ys = [ro * cosd(info.AoA), -ro * cosd(info.AoA), y_at(te1, info.chord) + ro, y_at(te1, info.L) + ro,
+          y_at(te2, info.chord) - ro, y_at(te2, info.L) - ro]
+    maximum(abs, ys) < y_lim ||
+        throw(ArgumentError("Structured mesh: the limits y = ±$y_lim must enclose the refinement band, which reaches y = " *
+                            "$(round(minimum(ys), digits = 3)) to $(round(maximum(ys), digits = 3)) (H_levels = $ro around the airfoil " *
+                            "and its wake up to the outlet x = L = $(info.L), at AoA = $(info.AoA)): use a larger $(m.curved ? "C" : "inlet_corner y")"))
+    m.curved && return nothing
+    # the N_inlet nodes are spread by length as the .geo does (Gmsh's Round rounds halves away from zero)
+    n = m.divs.Inlet.numdiv
+    n_side = max(2, round(Int, (n - 1) * -x_in / (2 * -x_in + 2 * y_lim), RoundNearestTiesAway) + 1)
+    n_front = n - 2 * (n_side - 1)
+    n_front >= 2 || throw(ArgumentError("Structured mesh with a straight inlet: Inlet = $n nodes are spread by length over the " *
+                                        "polyline ahead of x = 0 ($n_side on each limit piece), which leaves $n_front for the inlet: " *
+                                        "use more Inlet nodes"))
+    skew = atand(min(-x_in, y_lim), max(-x_in, y_lim))
+    skew < 30 && @warn "Structured mesh with a straight inlet: the far field ahead of x = 0 is $(-x_in) long and $(2y_lim) high, so " *
+                       "the cells on the grid lines from the inlet corners to the leading edge have angles down to about " *
+                       "$(round(Int, skew))°. A corner with |x| closer to y gives better cells (45° for |x| = y)."
+    return nothing
+end

@@ -1,0 +1,163 @@
+# End to end: .geo -> Gmsh -> .msh -> Gridap, for the structured and the hybrid mesh in 2D and 3D. Every mesh must
+# have one cell type, the physical groups Gridap needs, the right area (no hole, no overlap), every boundary vertex
+# in exactly one group, and in 3D be periodic in z.
+
+using Gridap, GridapGmsh
+using Gridap.Geometry: get_grid_topology, get_isboundary_face
+using AirfoilGmsh: gmsh, with_gmsh, read_coordinates
+
+const BOUNDARY = ["airfoil", "inlet", "outlet", "limits"]
+
+# Coarse node counts and sizes, so that the tests run fast
+const DIVS = DomainMeshDivisions(Inlet = DomainDivision(20, 1.0), Vertical = DomainDivision(15, 1.15),
+                                 Shear = DomainDivision(15, 1.1), Airfoil_Top = DomainDivision(40, 1.0),
+                                 Airfoil_Bottom = DomainDivision(30, 1.0), Edge = DomainDivision(5, 1.0),
+                                 Nz = DomainDivision(3, 1.0))
+const BL_STRUCTURED = BoundaryLayer(H_levels = 0.1, N_levels = 10, G = 1.1)
+const BL_HYBRID = BoundaryLayer(H_levels = 0.02, N_levels = 10, G = 1.15)
+const SIZES = HybridSizes(farfield = 1.0, wake = 0.1, wake_width = 0.2)
+const SIZES_UPSTREAM = HybridSizes(farfield = 1.0, wake = 0.1, wake_width = 0.2, upstream = 0.1, upstream_length = 6.0)
+
+"Area and perimeter of the airfoil polygon (its spline differs by O(h²))."
+function airfoil_polygon(csv)
+    P = get_coordinates(AirfoilParams(csv))
+    n = size(P, 1)
+    area = abs(sum(P[i, 1] * P[mod1(i + 1, n), 2] - P[mod1(i + 1, n), 1] * P[i, 2] for i in 1:n)) / 2
+    perimeter = sum(hypot(P[mod1(i + 1, n), 1] - P[i, 1], P[mod1(i + 1, n), 2] - P[i, 2]) for i in 1:n)
+    return area, perimeter
+end
+
+"Area of the far field of `info`: a half disc and a rectangle (curved inlet), or a rectangle."
+function far_field_area(info::DomainInfo)
+    if info.inlet_shape == :curved
+        return π * info.C^2 / 2 + 2info.C * info.L
+    end
+    x, y = info.inlet_corner === nothing ? (-info.C, info.C) : info.inlet_corner
+    return (info.L - x) * 2y
+end
+
+"Number of nodes in a .msh file."
+mesh_nodes(msh) = with_gmsh(() -> (gmsh.open(msh); length(gmsh.model.mesh.getNodes()[1])))
+
+"""
+Mesh the airfoil `name` with the options `args` and check the mesh in Gridap; `cell` is the one expected cell type.
+Returns the .msh file and its cell count.
+"""
+function check_mesh(dir, name, cell, args...; label = "")
+    csv = copy_airfoil(name, dir)
+    info = args[2]
+    d = info.dimension
+    _, geo = create_geofile(csv, args...)
+    msh = create_msh(geo)
+    counts = element_counts(msh)
+    @test collect(keys(counts)) == [cell]   # one cell type, as GridapGmsh needs
+
+    model = GmshDiscreteModel(msh)
+    names = get_face_labeling(model).tag_to_name
+    @test issubset(d == 2 ? [BOUNDARY; "fluid"] : [BOUNDARY; "zm"; "zp"; "fluid"], names)
+
+    area, perimeter = airfoil_polygon(csv)
+    span = d == 3 ? info.Hz * info.chord : 1.0
+    Ω = Triangulation(model)
+    @test sum(∫(1)Measure(Ω, 2)) ≈ (far_field_area(info) - area) * span rtol = 5e-3
+    Γ = BoundaryTriangulation(model, tags = "airfoil")
+    @test sum(∫(1)Measure(Γ, 2)) ≈ perimeter * span rtol = 5e-3
+
+    if d == 2
+        # every boundary vertex is in exactly one of the groups: the Dirichlet DOFs of the groups, together and one by
+        # one, are the boundary vertices
+        reffe = ReferenceFE(lagrangian, Float64, 1)
+        nb = count(get_isboundary_face(get_grid_topology(model), 0))
+        @test num_dirichlet_dofs(TestFESpace(model, reffe; dirichlet_tags = BOUNDARY)) == nb
+        @test sum(num_dirichlet_dofs(TestFESpace(model, reffe; dirichlet_tags = [t])) for t in BOUNDARY) == nb
+    else
+        # periodic in z: the z = Hz layer of nodes is glued to the z = 0 one
+        nz = DIVS.Nz.numdiv
+        @test num_vertices(model) == mesh_nodes(msh) * nz ÷ (nz + 1)
+    end
+    @info "mesh $label" counts
+    return msh, counts[cell]
+end
+
+mktempdir() do dir
+    @testset "structured" begin
+        info2 = DomainInfo(dimension = 2, elements = :quad)
+        _, nquad = check_mesh(dir, "sd7003s", "Quadrilateral", DIVS, info2, BL_STRUCTURED; label = "structured 2D quad")
+        check_mesh(dir, "NACA6422", "Triangle", DIVS,
+                   DomainInfo(dimension = 2, elements = :tri, AoA = 5.0, inlet_shape = :straight, inlet_corner = (-4.0, 3.0)),
+                   BL_STRUCTURED; label = "structured 2D tri, blunt, straight inlet")
+        # the 3D mesh is the 2D one extruded in Nz layers
+        _, nhex = check_mesh(dir, "sd7003s", "Hexahedron", DIVS, DomainInfo(dimension = 3, elements = :hex), BL_STRUCTURED;
+                             label = "structured 3D hex")
+        @test nhex == nquad * DIVS.Nz.numdiv
+        check_mesh(dir, "E387", "Tetrahedron", DIVS, DomainInfo(dimension = 3, elements = :tetra, inlet_shape = :straight),
+                   BL_STRUCTURED; label = "structured 3D tetra, straight inlet")
+    end
+
+    @testset "hybrid" begin
+        check_mesh(dir, "sd7003s", "Triangle", DIVS, DomainInfo(dimension = 2, elements = :tri, hybrid = true), BL_HYBRID, SIZES;
+                   label = "hybrid 2D tri, field")
+        check_mesh(dir, "sd7003s", "Triangle", DIVS, DomainInfo(dimension = 2, elements = :tri, hybrid = true), BL_HYBRID,
+                   SIZES_UPSTREAM; label = "hybrid 2D tri, field, upstream box")
+        # the structured band gives all quadrilaterals, blunt trailing edge and fused upstream strip included
+        check_mesh(dir, "sd7003s", "Quadrilateral", DIVS, DomainInfo(dimension = 2, elements = :quad, hybrid = true, bl_mesh = :structured),
+                   BL_HYBRID, SIZES; label = "hybrid 2D quad, band")
+        check_mesh(dir, "NACA6422", "Quadrilateral", DIVS,
+                   DomainInfo(dimension = 2, elements = :quad, hybrid = true, bl_mesh = :structured, upstream_mesh = :structured),
+                   BL_HYBRID, SIZES_UPSTREAM; label = "hybrid 2D quad, band, blunt, upstream strip")
+        check_mesh(dir, "sd7003s", "Quadrilateral", DIVS,
+                   DomainInfo(dimension = 2, elements = :quad, hybrid = true, bl_mesh = :structured, upstream_mesh = :structured,
+                              inlet_shape = :straight, inlet_corner = (-3.0, 2.0), AoA = 4.0),
+                   BL_HYBRID, HybridSizes(farfield = 0.5, wake = 0.1, wake_width = 0.2, upstream = 0.1, upstream_length = 3.0);
+                   label = "hybrid 2D quad, band, upstream strip, straight inlet")
+        check_mesh(dir, "E387", "Hexahedron", DIVS,
+                   DomainInfo(dimension = 3, elements = :hex, hybrid = true, bl_mesh = :structured, inlet_shape = :straight),
+                   BL_HYBRID, SIZES; label = "hybrid 3D hex, band")
+        check_mesh(dir, "sd7003s", "Tetrahedron", DIVS, DomainInfo(dimension = 3, elements = :tetra, hybrid = true), BL_HYBRID, SIZES;
+                   label = "hybrid 3D tetra, field")
+    end
+
+    @testset "parameters of the .geo" begin
+        csv = copy_airfoil("sd7003s", dir)
+        _, geo = create_geofile(csv, DIVS, DomainInfo(dimension = 2), BL_STRUCTURED)
+        base = element_counts(create_msh(geo))["Quadrilateral"]
+        # the angle of attack: the trailing edge (1, 0) turns to (cos α, -sin α)
+        msh = create_msh(geo; params = Dict("AoA" => 10.0), output = joinpath(dir, "aoa10.msh"))
+        y_min = with_gmsh() do
+            gmsh.open(msh)
+            _, xyz = gmsh.model.mesh.getNodesForPhysicalGroup(1, 1)   # airfoil
+            minimum(xyz[2:3:end])
+        end
+        @test y_min ≈ -sind(10) atol = 1e-8
+        @test element_counts(msh)["Quadrilateral"] == base
+        # node counts, with or without the Parameters/ prefix
+        more = create_msh(geo; params = Dict("Parameters/N_airfoil_top" => 60), output = joinpath(dir, "fine.msh"))
+        @test element_counts(more)["Quadrilateral"] > base
+        @test_throws ArgumentError create_msh(geo; params = Dict("Not_a_parameter" => 1.0))
+        @test_throws ArgumentError create_msh(joinpath(dir, "missing.geo"))
+        @test_throws ArgumentError element_counts(joinpath(dir, "missing.msh"))
+        # the parameters of one mesh do not leak into the next one
+        @test element_counts(create_msh(geo; output = joinpath(dir, "again.msh")))["Quadrilateral"] == base
+        # binary output, and a mesh of a lower dimension
+        @test element_counts(create_msh(geo; binary = true, output = joinpath(dir, "bin.msh")))["Quadrilateral"] == base
+        @test isempty(element_counts(create_msh(geo; dim = 1, output = joinpath(dir, "1d.msh")); dim = 2))
+        # create_msh leaves an initialized Gmsh initialized
+        gmsh.initialize()
+        create_msh(geo; output = joinpath(dir, "init.msh"))
+        @test gmsh.isInitialized() == 1
+        gmsh.finalize()
+    end
+
+    @testset "from coordinates to mesh" begin
+        # NACA 4-digit and CST airfoils written as CSV mesh like any other
+        csv = write_airfoil_csv(joinpath(dir, "naca2412.csv"), naca4("2412"; n = 60)...)
+        _, geo = create_geofile(csv, DIVS, DomainInfo(dimension = 2, AoA = 3.0), BL_STRUCTURED)
+        @test haskey(element_counts(create_msh(geo)), "Quadrilateral")
+        cd(dir) do
+            cst2csv([-0.17, -0.10, -0.12, -0.05], [0.17, 0.20, 0.22, 0.18, 0.20, 0.15], 0.004, 200; airfoil_name = "blunt")
+        end
+        _, geo = create_geofile(joinpath(dir, "blunt_CST.csv"), DIVS,
+                                DomainInfo(dimension = 2, elements = :quad, hybrid = true, bl_mesh = :structured), BL_HYBRID, SIZES)
+        @test collect(keys(element_counts(create_msh(geo)))) == ["Quadrilateral"]
+    end
+end

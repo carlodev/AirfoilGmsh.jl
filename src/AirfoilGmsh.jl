@@ -1,65 +1,56 @@
+"""
+    AirfoilGmsh
+
+Gmsh meshes around airfoils, ready for finite-element and finite-volume solvers (Gridap in particular).
+
+From the coordinates of an airfoil (a CSV file, a Selig/Lednicer `.dat` file, a NACA 4-digit code or CST weights),
+[`create_geofile`](@ref) writes a parametric Gmsh `.geo` file:
+- a structured C-mesh of transfinite blocks, or
+- a hybrid mesh: a boundary layer (a Gmsh field, or a structured band that keeps the mesh all-quad) inside an
+  unstructured far field refined around the wake and, optionally, upstream of the leading edge,
+
+in 2D (quadrilaterals or triangles) or 3D (hexahedra or tetrahedra, extruded over the span and periodic in z), with
+the physical groups `airfoil`, `inlet`, `outlet`, `limits` (and `zm`, `zp` in 3D) and `fluid`.
+[`create_msh`](@ref) meshes it with the Gmsh library bundled with the package, so Gmsh need not be installed.
+"""
 module AirfoilGmsh
 
-using FileIO
-using CSV
-using DataFrames
-using XLSX
-using Chain
 using Downloads
-using Plots
-using Optim
-using Optimization, OptimizationBBO
-using Parameters
+using LinearAlgebra
+using Gmsh: gmsh
 
-export from_url_to_csv
-include("ReadWeb.jl")
+# Options of create_geofile
+export ElementShape, QUAD, TRI, HEX, TETRA
+export DomainDivision, DomainMeshDivisions, DomainInfo, BoundaryLayer, HybridSizes
+include("DefaultValues.jl")
 
-export AirfoilPoints
-export AirfoilParams
-export get_airfoil_features
-export get_coordinates
-export is_sharp
-export get_airfoil_name
+# Airfoil coordinates: files, the web, NACA 4-digit
+export read_airfoil, write_airfoil_csv, dat_to_csv, from_url_to_csv, naca4
+include("AirfoilIO.jl")
+export AirfoilPoints, AirfoilParams, get_airfoil_features, get_coordinates, is_sharp, get_airfoil_name
 include("AirfoilUtils.jl")
 
-
-export start_writing
-include("WriteFileUtils.jl")
-
-export addAirfoilPoints
-export addShearPoint
-export addPoint
-export addLine
-export addSpline
-export addCirc
-export getLinesNodes
-export LoopfromPoints
-export LinefromPoints
-export addLoop
-export addPlaneSurface
-export TransfiniteCurve
-export TransfiniteSurfaces
-export RecombineSurfaces
-export addPhysicalGroup
-include("GmshUtils.jl")
-
-export refinement_parameters
-include("BLanalysis.jl")
-
-export map_entities
-include("MapLines.jl")
-
+# Meshes: the .geo writer, what every mesh shares, the structured and the hybrid mesh, their boundaries
+include("GeoWriter.jl")
+include("Domain.jl")
+include("Boundaries.jl")
+include("StructuredMesh.jl")
+include("HybridBand.jl")
+include("HybridMesh.jl")
 export create_geofile
 include("CreateGeoFile.jl")
 
-export CST_airfoil
+# Meshing the .geo with the bundled Gmsh library
+export create_msh, element_counts
+include("Meshing.jl")
+
+# Boundary-layer sizing from the Reynolds number
+export boundary_layer_characteristics, bl_height, first_cell_height
+include("BLanalysis.jl")
+
+# CST (class-shape transformation) airfoils
+export CST_airfoil, cst2csv, cst_fit, increase_resolution_airfoil
+export get_airfoil_coordinates, get_airfoil_coordinates_
 include("CST.jl")
 
-export increase_resolution_airfoil
-export cst2csv
-export read_airfoil
-export get_airfoil_coordinates
-export get_airfoil_coordinates_
-include("OptimizationCST.jl")
-
-end
+end # module AirfoilGmsh

@@ -1,78 +1,359 @@
-# AirfoilGmsh
+# AirfoilGmsh.jl
 
-<img src="https://github.com/carlodev/AirfoilGmsh.jl/blob/master/docs/src/assets/AifoilGMSH.png" width="300" title="Logo">
+<p align="center">
+  <img src="docs/src/assets/logo.png" width="280" alt="AirfoilGmsh logo">
+</p>
 
+<p align="center">
+  <a href="https://github.com/carlodev/AirfoilGmsh.jl/actions/workflows/CI.yml?query=branch%3Amaster"><img src="https://github.com/carlodev/AirfoilGmsh.jl/actions/workflows/CI.yml/badge.svg?branch=master" alt="CI"></a>
+  <a href="https://carlodev.github.io/AirfoilGmsh.jl/stable/"><img src="https://img.shields.io/badge/docs-stable-blue.svg" alt="Docs stable"></a>
+  <a href="https://carlodev.github.io/AirfoilGmsh.jl/dev/"><img src="https://img.shields.io/badge/docs-dev-blue.svg" alt="Docs dev"></a>
+  <a href="https://codecov.io/gh/carlodev/AirfoilGmsh.jl"><img src="https://codecov.io/gh/carlodev/AirfoilGmsh.jl/branch/master/graph/badge.svg" alt="Coverage"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="MIT license"></a>
+</p>
 
-**Documentation**
+**Parametric Gmsh meshes around airfoils, ready for finite-element and finite-volume solvers.**
+From the coordinates of an airfoil, AirfoilGmsh writes a Gmsh `.geo` file for a structured C-mesh or a hybrid
+boundary-layer mesh, in 2D or 3D, with named boundaries. It then meshes the file with the Gmsh library that comes
+with the package. The meshes follow the conventions of [Gridap](https://github.com/gridap/Gridap.jl) and
+[GridapGmsh](https://github.com/gridap/GridapGmsh.jl): one cell type, every boundary entity tagged, periodic span in 3D.
 
-[![](https://img.shields.io/badge/docs-stable-blue.svg)](https://carlodev.github.io/AirfoilGmsh.jl/)
-[![](https://img.shields.io/badge/docs-dev-blue.svg)](https://carlodev.github.io/AirfoilGmsh.jl/)
-[![Build Status](https://github.com/carlodev/AirfoilGmsh.jl/actions/workflows/CI.yml/badge.svg?branch=master)](https://github.com/carlodev/AirfoilGmsh.jl/actions/workflows/CI.yml?query=branch%3Amaster)
-[![Coverage](https://codecov.io/gh/carlodev/AirfoilGmsh.jl/branch/master/graph/badge.svg)](https://codecov.io/gh/carlodev/AirfoilGmsh.jl)
-
-## Installation
-The package has not been registered yet, so you can install the most recent release as:
-```julia
-using Pkg
-Pkg.add(url="https://github.com/carlodev/AirfoilGmsh.jl")
-```
-It also necessary to install [GMSH](https://gmsh.info/), a free open source mesh generator. To get the most out of the package, it is suggested to add `gmsh` to `PATH` environment variable.
+![Three meshes around the leading edge: structured C-mesh, hybrid mesh with a boundary-layer field, hybrid mesh with a structured band](docs/src/assets/hero.png)
 
 ## Features
-The package is thought to automatize and optimize the procedure for creating structured airfoil meshes using Gmsh.
 
+- **Airfoil coordinates from anywhere**: CSV files, Selig and Lednicer `.dat` files (local or downloaded from the
+  UIUC database or airfoiltools.com), NACA 4-digit codes, and CST weights. A CST least-squares fit smooths and
+  refines coarse data.
+- **Structured C-mesh** of transfinite blocks, with a refinement band around the airfoil and its wake.
+- **Hybrid mesh**: a boundary layer inside an unstructured far field, refined in a box around the wake and, for
+  inflow turbulence, in a box from the inlet to the leading edge. Curvature sizing clusters nodes at the nose.
+- **All-quadrilateral hybrid meshes**: a structured boundary-layer band with a wake strip, and a structured upstream
+  strip fused with the band at the leading edge.
+- **Far field**: a curved (C-shaped) or straight inlet, with any rectangular domain.
+- **Sharp and blunt trailing edges**, detected automatically.
+- **2D and 3D**: quadrilaterals or triangles; hexahedra or tetrahedra extruded over the span, periodic in z.
+- **Parametric `.geo`**: angle of attack, domain, node counts and sizes are Gmsh GUI parameters. They can be changed in
+  Gmsh or at meshing time, without writing the file again.
+- **Ready for Gridap**: physical groups `airfoil`, `inlet`, `outlet`, `limits`, `zm`, `zp` and `fluid`, with every
+  boundary vertex in exactly one group.
+- **No Gmsh installation needed**: meshing runs through the Gmsh library of [Gmsh.jl](https://github.com/JuliaFEM/Gmsh.jl).
+- **Boundary-layer sizing** from the Reynolds number.
 
-## version 0.1.3
-- Class Shape Transformation support
+## Installation
 
-## version 0.1.2
-- Create the 3D mesh with periodic boundaries on Z direction
-- You can spacify the type of elements: TRI/TETRA or QUAD/HEX
+```julia
+using Pkg
+Pkg.add("AirfoilGmsh")
+```
 
-## version 0.1.1
-- Create a region close to the airfoil for creating a refinement close to the airfoil
-- You can specify the Reynolds and, if you prefer, the height of the first layer, the software automatically 
-looks for the best combination of number of layers (<150 in the refinement region) and growth ratio
+To use the latest development version instead, add `Pkg.add(url = "https://github.com/carlodev/AirfoilGmsh.jl")`.
+AirfoilGmsh requires Julia 1.10 or later. Gmsh does not need to be installed. To open the `.geo` files in the Gmsh
+GUI, use [Gmsh](https://gmsh.info) itself, or `gmsh_jll`: `using gmsh_jll; run(`$(gmsh_jll.gmsh()) file.geo`)`.
 
-## version 0.1.0
-- Generate a csv file from the url from [airfoiltools](http://airfoiltools.com/) 
-- Create a .geo file ready to be opened by Gmsh
-- The mesh generated has also physical group: airfoil, inlet, outlet, limits
-- The mesh is compatible with the FEM Gridap
-- It allows to manage both sharp and non-sharp trailing edges
-- AoA, geometry dimensions, number of nodes and progression can be modified in Gmsh
+## Quick start
 
-# Usage
-The usage of the package is extremely simple.
-The user can naviagate on [airfoiltools](http://airfoiltools.com/) and find the profile of interest and copy the url.
-The function `from_url_to_csv` locally creates a `.csv` file.
 ```julia
 using AirfoilGmsh
-url = "https://m-selig.ae.illinois.edu/ads/coord/c141a.dat"
-filename = from_url_to_csv(url)
+
+csv = write_airfoil_csv("naca0012.csv", naca4("0012")...)   # or any airfoil CSV, see below
+_, geo = create_geofile(csv, DomainInfo(dimension = 2, AoA = 4.0))     # -> naca0012_2D.geo
+msh = create_msh(geo)                                                  # -> naca0012_2D.msh
+element_counts(msh)                                                    # Dict("Quadrilateral" => 36180)
 ```
 
-It is possible to skip the previous step is you already have the `.csv` file.
-The software tries to re-order the sequence of points in anti-clockwise order and starting from the top point at the trailing edge. If you experience any trouble, it is better to manually format you file of points following this order.
-Finally you can easily create the `.geo` file.
+The mesh loads directly in Gridap, with the physical groups as tags:
 
 ```julia
-create_geofile(filename)
-
-create_geofile(filename; open_geo = false)
-
+using Gridap, GridapGmsh
+model = GmshDiscreteModel(msh)
+Γ = BoundaryTriangulation(model, tags = "airfoil")
+sum(∫(1)Measure(Γ, 2))                                                 # 2.039, the perimeter of the NACA 0012
 ```
-Please see the [Documentation](https://carlodev.github.io/AirfoilGmsh.jl/) for more detailed examples and description of the package features.
-Finally, the `.geo` can be opened with [GMSH](https://gmsh.info/), an open source mesh generator.
 
-Example of a 3D mesh for the profile `c141a`:
+> [!NOTE]
+> Gridap also exports `QUAD`, `TRI`, `HEX` and `TETRA`. With both packages loaded, choose the cell type with a
+> symbol (`elements = :quad`, `:tri`, `:hex`, `:tetra`) or write `AirfoilGmsh.QUAD()`.
 
-<img src="https://github.com/carlodev/AirfoilGmsh.jl/blob/master/docs/src/assets/detail_c141a3D.png" width="300" title="3D mesh">
+## Feature tour
 
-## Knwon issues
-- In 3D case GMSH can have problems in re-creating the periodic mapping. It happens when the refinement is too high, lowering the `P_refinement` parameters can solve the problem (but keeping always >= 1)
-- When using custom csv file is better to start from the top point of the leading edge in anti-clockwise sense, passing from the top side, to the leading edge and then the lower side (XFOIL format).
+The full scripts are in [`examples/`](examples), and the images below are made by
+[`docs/make_images.jl`](docs/make_images.jl).
 
-## Aknowledgments
-The code for CST has been inspired by: Pramudita Satria Palar (2023). Airfoil generation using CST parameterization method (https://www.mathworks.com/matlabcentral/fileexchange/42239-airfoil-generation-using-cst-parameterization-method), MATLAB Central File Exchange. Retrieved June 26, 2023.
+### Airfoil coordinates
 
+`create_geofile` reads a CSV file of x, y (and z) columns, with or without a header and with any separator. The
+points must run in Selig order, from the trailing edge over the upper surface to the leading edge and back along the
+lower surface; a clockwise file is reversed automatically. The trailing edge is found automatically: one point at
+x = chord makes it sharp, two make it blunt. A closed outline, whose last point repeats the first, is fine too.
+
+```julia
+from_url_to_csv("https://m-selig.ae.illinois.edu/ads/coord/e387.dat")                 # -> "e387.csv"
+from_url_to_csv("http://airfoiltools.com/airfoil/lednicerdatfile?airfoil=naca2412-il")  # Lednicer format too
+dat_to_csv("my_airfoil.dat")                                                          # a local .dat file
+write_airfoil_csv("naca4412.csv", naca4("4412"; n = 100)...)                          # NACA 4-digit, 201 points
+cst2csv([-0.17, -0.10, -0.12, -0.05], [0.17, 0.20, 0.22, 0.18, 0.20, 0.15], 0.004, 200;
+        airfoil_name = "design")                                                      # CST weights -> design_CST.csv
+```
+
+Coarse or noisy data makes a poor spline. `increase_resolution_airfoil` fits CST weights to the data and
+resamples the fitted airfoil. The fit is linear in the weights, so it is solved exactly by least squares:
+
+```julia
+x, y, wl, wu = increase_resolution_airfoil("coarse.csv", 300; n_lower = 4, n_upper = 6, write_cst = true)
+```
+
+![CST fit of a coarse NACA 2412](docs/src/assets/cst.png)
+
+The package ships a few airfoils in `joinpath(pkgdir(AirfoilGmsh), "data")`: SD7003, E387, NACA 6422 (blunt),
+NACA 0012, NACA 0009, C-141A, E1098 and DU89.
+
+### Structured C-mesh
+
+The default mesh is a C-mesh of transfinite blocks. A refinement band `H_levels` thick wraps the airfoil and runs
+along its wake to the outlet, with `N_levels` nodes across it, growing by `G` from the wall. The far-field blocks
+grow outward by the `Vertical` progression and downstream by the `Shear` one.
+
+```julia
+divs = DomainMeshDivisions(Inlet = DomainDivision(40, 1.0),        # around the leading edge (x < 0.07 chords)
+                           Vertical = DomainDivision(35, 1.12),    # band -> far field, growing outward
+                           Shear = DomainDivision(50, 1.08),       # along the wake, growing downstream
+                           Airfoil_Top = DomainDivision(100, 1.0), Airfoil_Bottom = DomainDivision(70, 1.0))
+create_geofile("naca4412.csv", divs, DomainInfo(dimension = 2, AoA = 4.0),
+               BoundaryLayer(H_levels = 0.12, N_levels = 30, G = 1.12))
+```
+
+![Structured C-mesh: domain with its physical groups, near field and leading edge](docs/src/assets/structured.png)
+
+### Far field: curved or straight inlet
+
+The inlet is a half circle of radius `C` by default; the limits are y = ±C and the outlet is x = L. With
+`inlet_shape = :straight` the far field is the rectangle [-C, L] × [-C, C]. Add `inlet_corner = (x, y)` for the
+rectangle [x, L] × [-y, y]. A blunt trailing edge gets one more block behind its base, with `Edge` nodes across it.
+
+```julia
+create_geofile("NACA6422.csv", divs, DomainInfo(dimension = 2, inlet_shape = :straight, inlet_corner = (-3.0, 2.0)),
+               BoundaryLayer(H_levels = 0.1, N_levels = 25, G = 1.12))
+```
+
+![Structured mesh with a straight inlet and a blunt trailing edge](docs/src/assets/structured_straight.png)
+
+### 3D: extruded over the span, periodic in z
+
+With `dimension = 3` the 2D mesh is extruded over the span `Hz` (in chords) in `Nz` layers. Quadrilaterals become
+hexahedra, and triangles become prisms split into tetrahedra. Each face at z = Hz is the periodic copy of its face at
+z = 0, so GridapGmsh glues the two (periodic in z), the usual set-up for wall-resolved LES of an airfoil section.
+
+```julia
+create_geofile("E387.csv", DomainMeshDivisions(Nz = DomainDivision(8, 1.0)),
+               DomainInfo(dimension = 3, AoA = 6.0, Hz = 0.5, elements = :hex), BoundaryLayer())
+```
+
+![3D hexahedral mesh around the E387, periodic in z](docs/src/assets/mesh_3d.png)
+
+### Hybrid mesh: boundary-layer field in an unstructured far field
+
+With `hybrid = true` a Gmsh `BoundaryLayer` field grows `N_levels` stretched layers over `H_levels`, growing by `G`,
+and the rest of the domain is unstructured. `HybridSizes` sets the sizes, in chords:
+
+- the far field;
+- a box around the wake;
+- optionally, a box from the leading edge `upstream_length` chords upstream, to carry eddies from the inlet to the
+  airfoil (synthetic turbulence). Where the box reaches the inlet, the inlet takes its size.
+
+On the leading edge no element turns through more than `curv_turn_deg` degrees, so the nodes cluster at the nose.
+
+```julia
+create_geofile("sd7003s.csv", DomainMeshDivisions(Airfoil_Top = DomainDivision(120, 1.0), Airfoil_Bottom = DomainDivision(80, 1.0)),
+               DomainInfo(dimension = 2, AoA = 4.0, elements = :tri, hybrid = true),
+               BoundaryLayer(H_levels = 0.02, N_levels = 15, G = 1.15),
+               HybridSizes(farfield = 0.5, wake = 0.04, upstream = 0.08, upstream_length = 6.0, upstream_width = 0.4))
+```
+
+![Hybrid mesh with a boundary-layer field: domain, near field, boundary layer at the nose](docs/src/assets/hybrid_field.png)
+
+### All-quadrilateral hybrid meshes
+
+GridapGmsh reads a single cell type per dimension. A boundary-layer field recombined into quadrilaterals always
+leaves a few triangles at its front, so `create_geofile` warns about that combination. For quadrilaterals and
+hexahedra, use `bl_mesh = :structured`:
+
+- the boundary layer becomes a transfinite band around the airfoil;
+- the band continues as a structured wake strip `strip_length` chords long, which widens to square cells where the
+  unstructured mesh takes over;
+- the unstructured part uses full-quad recombination with even edge counts on every curve, and comes out all quads,
+  for sharp and blunt trailing edges alike.
+
+With `upstream_mesh = :structured` the upstream box becomes a structured strip from the inlet. A structured block
+joins it to the band around the leading edge, so the mesh is structured from the inlet to the airfoil, C-mesh style.
+
+```julia
+create_geofile("sd7003s.csv", divs,
+               DomainInfo(dimension = 2, AoA = 4.0, elements = :quad, hybrid = true, bl_mesh = :structured,
+                          upstream_mesh = :structured, inlet_shape = :straight, inlet_corner = (-3.0, 2.0)),
+               BoundaryLayer(H_levels = 0.02, N_levels = 15, G = 1.15),
+               HybridSizes(farfield = 0.5, wake = 0.04, wake_width = 0.15, upstream = 0.04, upstream_length = 3.0))
+```
+
+![All-quad hybrid mesh: structured band, wake strip and upstream strip fused at the leading edge](docs/src/assets/hybrid_band.png)
+
+### A parametric `.geo`
+
+Every value the mesh uses is a parameter of the `.geo`, listed under *Parameters* in the Gmsh GUI. Only the values
+the mesh uses are written. `create_msh` overrides them at meshing time, so one `.geo` serves a whole angle-of-attack
+sweep or a mesh-convergence study:
+
+```julia
+_, geo = create_geofile("naca0012.csv", DomainInfo(dimension = 2))
+for α in 0:2:12
+    create_msh(geo; params = Dict("AoA" => α), output = "naca0012_AoA$α.msh")
+end
+create_msh(geo; params = Dict("N_airfoil_top" => 400, "N_refinement" => 120), output = "fine.msh")
+```
+
+| Option | `.geo` parameter |
+|---|---|
+| `DomainInfo`: `AoA`, `C`, `L`, `inlet_corner`, `Hz` | `AoA`, `C`, `L`, `X_inlet` and `Y_limits`, `Hz` |
+| `DomainMeshDivisions`: `Airfoil_Top`, `Airfoil_Bottom`, `Edge`, `Inlet`, `Nz` | `N_airfoil_top`, `N_airfoil_bottom`, `N_edge`, `N_inlet`, `Nz` |
+| `DomainMeshDivisions`: `Vertical`, `Shear` (structured) | `N_vertical`, `P_vertical`, `N_shear`, `P_shear` |
+| `BoundaryLayer`: `H_levels`, `N_levels`, `G` | `Refinement_offset`, `N_refinement`, `P_refinement` |
+| `HybridSizes` (hybrid) | `Size_farfield`, `Size_wake`, `Wake_length`, `Wake_width`, `Size_upstream`, `Upstream_length`, `Upstream_width`, `Upstream_gap`, `Strip_length`, `Curv_turn_deg` |
+
+Some node counts of the hybrid mesh are computed by AirfoilGmsh when it writes the file: those of the structured
+band, its wake strip and the upstream strip. Changing `Strip_length`, `Upstream_gap` or `Curv_turn_deg` in the GUI
+moves the geometry but does not update those counts. Call `create_geofile` again for them.
+
+### Physical groups and Gridap
+
+| Group | Dimension | Tag | Where |
+|---|---|---|---|
+| `airfoil` | boundary | 1 | the airfoil wall |
+| `inlet` | boundary | 2 | the curved or straight inlet |
+| `outlet` | boundary | 3 | x = L |
+| `limits` | boundary | 4 | y = ±C (or ±y of `inlet_corner`), including the far-field corners |
+| `zm`, `zp` | boundary, 3D | 5, 6 | the faces z = 0 and z = Hz (periodic) |
+| `fluid` | domain | 100 | every cell |
+
+The boundary is sorted by bounding box, so the groups stay right when the angle of attack or the domain is changed
+in the GUI. Every boundary curve and point belongs to exactly one group, as Gridap needs to set Dirichlet conditions
+consistently; the corners shared by the inlet or outlet and the limits belong to `limits`. In 3D, `zp` holds
+surfaces only: its curves and points are glued to their `zm` copies.
+
+[`examples/07_gridap_potential_flow.jl`](examples/07_gridap_potential_flow.jl) solves potential flow around an
+airfoil with these tags as boundary conditions.
+
+### Boundary layer from the Reynolds number
+
+```julia
+bl = BoundaryLayer(2e5, 0.05)   # Re = 2e5, a band 0.05 chords thick
+# BoundaryLayer(H_levels = 0.0502, N_levels = 42.0, G = 1.1, Reynolds = 200000, h0 = 0.000103)  (rounded here)
+```
+
+The first cell is placed at y⁺ ≈ 1 (`first_cell_height(Re) = √74 Re^(-13/14)` chords). A growth ratio between 1.1
+and 1.2 and a number of layers are then chosen to fill the band, with at least 25 cells inside the boundary-layer
+thickness `bl_height(Re, chord)`. See `boundary_layer_characteristics`.
+
+## Options
+
+`create_geofile(csv, divisions, domain, boundary_layer, [sizes])` takes the airfoil CSV file and the option sets
+below, `HybridSizes` only for a hybrid mesh. A single option set also works, e.g. `create_geofile(csv, domain)`; the
+others keep their defaults. Each option set has a keyword constructor and a copy-with-changes constructor, e.g.
+`DomainInfo(info; AoA = 8.0)`.
+
+**`DomainInfo`**: the domain and the kind of mesh
+
+| Field | Default | Meaning |
+|---|---|---|
+| `AoA` | `0.0` | angle of attack in degrees; the free stream is along +x |
+| `chord` | `1.0` | chord of the airfoil in the CSV file (trailing edge at x = chord) |
+| `C`, `L` | `6chord` | inlet radius and limits y = ±C; outlet x = L |
+| `dimension` | `3` | 2 or 3 |
+| `elements` | `QUAD()` | `QUAD()`/`TRI()` in 2D, `HEX()`/`TETRA()` in 3D (or `:quad`, `:tri`, `:hex`, `:tetra`) |
+| `Hz` | `0.2` | span in chords (3D) |
+| `hybrid` | `false` | structured C-mesh, or hybrid mesh |
+| `inlet_shape` | `:curved` | `:curved` or `:straight` |
+| `inlet_corner` | `nothing` | top inlet corner `(x, y)` of a straight inlet |
+| `bl_mesh` | `:field` | hybrid boundary layer: Gmsh `:field`, or `:structured` band (all quads) |
+| `upstream_mesh` | `:unstructured` | hybrid upstream box: `:unstructured`, or `:structured` strip from the inlet |
+
+**`DomainMeshDivisions`**: nodes per family of curves, `DomainDivision(nodes, progression)`
+
+| Field | Default | Curves |
+|---|---|---|
+| `Airfoil_Top`, `Airfoil_Bottom` | `(200, 1.0)`, `(50, 1.0)` | upper and lower surface, x = 0.07 chords to the trailing edge |
+| `Inlet` | `(30, 1.0)` | leading-edge spline (x < 0.07); in the structured mesh also the band arc and the inlet |
+| `Edge` | `(7, 1.0)` | base of a blunt trailing edge |
+| `Vertical` | `(30, 1.1)` | structured: band → far field, growing outward |
+| `Shear` | `(30, 1.2)` | structured: along the wake, growing downstream |
+| `Nz` | `(16, 1.0)` | layers across the span (3D) |
+
+**`BoundaryLayer`**: `H_levels = 0.35` thick, `N_levels = 80` nodes across, growth `G = 1.12`. In the structured
+mesh it is the refinement band; in the hybrid mesh it is the wall layer, typically a few percent of the chord.
+
+**`HybridSizes`** (hybrid only, lengths in chords)
+
+| Field | Default | Meaning |
+|---|---|---|
+| `farfield` | `0.5` | size away from the airfoil and the boxes |
+| `wake`, `wake_length`, `wake_width` | `0.03`, `2.0`, `0.3` | size, length and half-height of the wake box |
+| `upstream`, `upstream_length`, `upstream_width` | `0.03`, `0.0`, `0.3` | the same for the upstream box (`upstream_length = 0` switches it off) |
+| `upstream_gap` | `0.5` | structured upstream strip: where it ends, ahead of the leading edge |
+| `strip_length` | `0.5` | structured band: length of its wake strip |
+| `curv_turn_deg` | `5.0` | largest turn of a leading-edge element, degrees (0: `Inlet` uniform nodes) |
+
+Every option is checked before anything is written. A clear `ArgumentError` names the option to change, for example
+when the band does not fit in the domain or the upstream strip cannot reach the inlet.
+
+## Examples
+
+| Script | Shows |
+|---|---|
+| [`01_quickstart.jl`](examples/01_quickstart.jl) | NACA 0012 → `.geo` → `.msh` → Gridap model; an angle-of-attack sweep |
+| [`02_airfoil_coordinates.jl`](examples/02_airfoil_coordinates.jl) | CSV, `.dat` from the web, NACA 4-digit, CST design and CST fit |
+| [`03_structured_mesh.jl`](examples/03_structured_mesh.jl) | Structured C-mesh: node counts, band, inlets, blunt trailing edge, 3D |
+| [`04_hybrid_mesh.jl`](examples/04_hybrid_mesh.jl) | Hybrid mesh with a boundary-layer field, wake and upstream boxes |
+| [`05_hybrid_all_quad.jl`](examples/05_hybrid_all_quad.jl) | All-quad hybrid meshes: structured band, upstream strip, hexahedra |
+| [`06_boundary_layer_sizing.jl`](examples/06_boundary_layer_sizing.jl) | Boundary layer from the Reynolds number |
+| [`07_gridap_potential_flow.jl`](examples/07_gridap_potential_flow.jl) | Potential flow in Gridap with the physical groups |
+
+```bash
+julia --project=examples -e 'using Pkg; Pkg.develop(path = "."); Pkg.instantiate()'
+julia --project=examples examples/01_quickstart.jl
+```
+
+[`examples/meshes/`](examples/meshes) holds two small sample meshes with their `.geo` files.
+
+## Tests
+
+```julia
+using Pkg; Pkg.test("AirfoilGmsh")
+```
+
+The suite covers the options, coordinate files, airfoil features, CST, boundary-layer sizing and the `.geo` writer.
+It also meshes structured and hybrid cases in 2D and 3D and loads every mesh in Gridap. It then checks:
+
+- the cell type;
+- the physical groups;
+- the domain area and the airfoil perimeter;
+- that every boundary vertex is in exactly one group, through the Dirichlet DOF counts;
+- periodicity in z.
+
+## Upgrading from 0.1
+
+Version 0.2 is a rewrite. See [NEWS.md](NEWS.md) for the full list of changes. The main ones are:
+
+- hybrid meshes;
+- straight inlets;
+- `create_msh` and `element_counts`;
+- `naca4`, `dat_to_csv` and `cst_fit`;
+- a much lighter dependency set: no Gridap, Plots or Optimization at load time.
+
+## Acknowledgments
+
+The CST implementation is inspired by P. S. Palar, *Airfoil generation using CST parameterization method*, MATLAB
+Central File Exchange (2023). Airfoil coordinates in `data/` come from the
+[UIUC Airfoil Coordinates Database](https://m-selig.ae.illinois.edu/ads/coord_database.html).
+
+## License
+
+[MIT](LICENSE) © Carlo Brunelli

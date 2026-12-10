@@ -1,11 +1,15 @@
+# The airfoil read from a CSV file: its points, trailing edge (sharp or blunt) and the ends of the leading-edge spline
+
 """
     AirfoilPoints
 
-It contains informations about the airfoil points.
-- coordinates::Matrix{Float64} : x,y,z matrix 
-- num::Int64 : number of points
-- leading_edge::Vector{Float64} : leading edge points indexes
-- trailing_edge::Vector{Float64} : trailing edge points indexes
+The points of an airfoil.
+- `coordinates::Matrix{Float64}`: the points, one per row (x, y, z), in Selig order (trailing edge, upper surface,
+  leading edge, lower surface)
+- `num::Int64`: the number of points
+- `leading_edge::Vector{Int64}`: the indices of the two points at x = 0.07 chords, upper then lower, that bound the
+  leading-edge spline
+- `trailing_edge::Vector{Int64}`: the indices of the trailing-edge points, one if it is sharp, two if it is blunt
 """
 struct AirfoilPoints
     coordinates::Matrix{Float64}
@@ -17,11 +21,12 @@ end
 """
     AirfoilParams
 
-- name::String : airfoil name
-- points::AirfoilPoints
-- chord::Float64 : chord length
-- sharp_end::Bool : if the trailing edge is sharp or not
-- sharp_idx::Int64 : if 1 is sharp, if 2 is not sharp
+An airfoil read from a CSV file, see `AirfoilParams(filename, chord)`.
+- `name::String`: the file name without the `.csv` extension
+- `points::AirfoilPoints`
+- `chord::Float64`: the chord length (the trailing edge is at x = `chord`)
+- `sharp_end::Bool`: whether the trailing edge is sharp
+- `sharp_idx::Int64`: 1 if the trailing edge is sharp, 2 if it is blunt (the number of trailing-edge points)
 """
 struct AirfoilParams
     name::String
@@ -31,159 +36,140 @@ struct AirfoilParams
     sharp_idx::Int64
 end
 
+"The airfoil points, one per row (x, y, z)."
+get_coordinates(ap::AirfoilParams) = get_coordinates(ap.points)
+get_coordinates(ap::AirfoilPoints) = ap.coordinates
 
-function get_coordinates(ap::AirfoilParams)
-    get_coordinates(ap.points)
-end
+"Whether the trailing edge of the airfoil is sharp (one point) rather than blunt (two points)."
+is_sharp(ap::AirfoilParams) = ap.sharp_end
 
-function get_coordinates(ap::AirfoilPoints)
-    ap.coordinates
-end
+"""
+    get_airfoil_name(filename)
 
-function is_sharp(ap::AirfoilParams)
-    ap.sharp_end
+The name of the airfoil in the CSV file `filename`: the file name without its `.csv` extension (and with its folder).
+"""
+function get_airfoil_name(filename::AbstractString)
+    endswith(filename, ".csv") || throw(ArgumentError("the airfoil file must be a .csv file, got \"$filename\""))
+    return String(filename[1:end-4])
 end
 
 """
-get_airfoil_name(filename::String)
+    AirfoilParams(filename, chord = 1.0, trailing_edge_points = Int[], leading_edge_points = Int[])
 
-It removes the .csv extension. It verify that the file has the .csv extension.
-Return a string with the name of the airfoil.
+Read the airfoil in the CSV file `filename` (see [`create_geofile`](@ref) for the format) and find its trailing and
+leading edge, see [`get_airfoil_features`](@ref). Empty index vectors are found automatically.
 """
-function get_airfoil_name(filename::String)
-    @assert filename[end-3:end] == ".csv"
-    airfoil_name = filename[1:end-4]
-    return airfoil_name
-end
-
-
-"""
-    AirfoilParams(filename::String, trailing_edge_points, leading_edge_points)
-
-Constructor from file
-"""
-function AirfoilParams(filename::String, chord::Float64, trailing_edge_points, leading_edge_points)
-    #Get aifoil name removing the .csv extension
+function AirfoilParams(filename::AbstractString, chord::Real = 1.0, trailing_edge_points = Int64[], leading_edge_points = Int64[])
     name = get_airfoil_name(filename)
-
-    airfoil_points_list, sharp_end, sharp_idx, trailing_edge_points, leading_edge_points = get_airfoil_features(filename, chord, trailing_edge_points, leading_edge_points)
-    num = size(airfoil_points_list)[1]
-
-    points = AirfoilPoints(airfoil_points_list, num, leading_edge_points, trailing_edge_points)
-    AirfoilParams(name, points, chord, sharp_end, sharp_idx)
+    P, sharp_end, sharp_idx, te, le = get_airfoil_features(filename, Float64(chord), trailing_edge_points, leading_edge_points)
+    return AirfoilParams(name, AirfoilPoints(P, size(P, 1), le, te), Float64(chord), sharp_end, sharp_idx)
 end
 
+"""
+    get_airfoil_features(filename, chord, trailing_edge_points, leading_edge_points)
+        -> (points, sharp_end, sharp_idx, trailing_edge_points, leading_edge_points)
 
-function get_airfoil_features(filename::String, c::Float64, trailing_edge_points, leading_edge_points)
-    airfoil_points_list = CSV.File(filename, header=true) |> Tables.matrix
-    formatting_airfoil_points!(airfoil_points_list,c)
-    
-    trailing_edge_points = findTE(trailing_edge_points, c, airfoil_points_list)
+Read the points of the airfoil in `filename` and find its features:
+- the points are put in counterclockwise (Selig) order: reversed when they run clockwise;
+- the file must start or end at the trailing edge, a point at x = `chord`;
+- a last point within 0.5 % of the chord of the first closes the outline and is dropped;
+- the trailing edge is the point (sharp) or the two points (blunt) at x = `chord`, see `findTE`;
+- the leading-edge spline is bounded by the two points nearest to x = 0.07 `chord`, see `findLE`.
+"""
+function get_airfoil_features(filename::AbstractString, c::Float64, trailing_edge_points, leading_edge_points)
+    P = read_coordinates(filename)
+    formatting_airfoil_points!(P, c)
+    trailing_edge_points, P = findTE(trailing_edge_points, c, P)
     sharp_end, sharp_idx = detect_end(trailing_edge_points)
-    
-    leading_edge_points = findLE(leading_edge_points, c, airfoil_points_list)
-
-    airfoil_points_list, sharp_end, sharp_idx, trailing_edge_points, leading_edge_points
+    leading_edge_points = findLE(leading_edge_points, c, P)
+    return P, sharp_end, sharp_idx, trailing_edge_points, leading_edge_points
 end
 
+"""
+    formatting_airfoil_points!(P, chord)
 
-function formatting_airfoil_points!(airfoil_points_list::Matrix{Float64}, c::Float64)
-    clockwise = is_clockwise(airfoil_points_list)
-    if clockwise
-        reverse!(airfoil_points_list, dims = 1)
+Put the points `P` in counterclockwise (Selig) order, in place, and check that the outline starts or ends at the
+trailing edge, a point at x = `chord`. Clockwise points (from the trailing edge along the lower surface first) are
+reversed: all of them when the last point is at the trailing edge, else all but the first one (the trailing edge).
+"""
+function formatting_airfoil_points!(P::Matrix{Float64}, c::Float64)
+    (P[1, 1] == c || P[end, 1] == c) ||
+        throw(ArgumentError("the airfoil points must start at the trailing edge, a point at x = chord = $c (found x = " *
+                            "$(P[1, 1]) first and x = $(P[end, 1]) last): order them from the trailing edge over the upper " *
+                            "surface to the leading edge and back along the lower surface, or set DomainInfo(chord = ...)"))
+    if is_clockwise(P)
+        n = size(P, 1)
+        P .= P[end, 1] == c ? P[n:-1:1, :] : P[[1; n:-1:2], :]
     end
-
-   
-    airfoil_points_list =  verify_trailing_edge(airfoil_points_list,c)
-   return airfoil_points_list
+    return P
 end
 
 """
-    is_clockwise(Mat::Matrix{Float64})
+    is_clockwise(P)
 
-Verify that the the sequence of points is clockwise, if yes it reverses the order.
+Whether the closed outline through the points `P` runs clockwise (negative signed area): from the trailing edge
+along the lower surface first.
 """
-function is_clockwise(Mat::Matrix{Float64})
-    idx_1 = Int(floor(length(Mat[:, 1]) / 4))
-    if (Mat[idx_1, 1] - Mat[idx_1+1, 1]) < 0
-        clockwise = true
-    else
-        clockwise = false
+function is_clockwise(P::Matrix{Float64})
+    n = size(P, 1)
+    return sum(P[i, 1] * P[mod1(i + 1, n), 2] - P[mod1(i + 1, n), 1] * P[i, 2] for i in 1:n) < 0
+end
+
+"""
+    findTE(trailing_edge_points, chord, P) -> (trailing_edge_points, P)
+
+The indices of the trailing-edge points: the points at x = `chord`, within a tolerance that doubles from 1e-6 until
+one is found (unless `trailing_edge_points` is given). A last point within 0.5 % of the chord of the first closes the
+outline and is dropped first, so a gap thinner than that makes a sharp trailing edge.
+"""
+function findTE(trailing_edge_points, c::Float64, P::Matrix{Float64})
+    if hypot(P[1, 1] - P[end, 1], P[1, 2] - P[end, 2]) < 0.5e-2 * c
+        P = P[1:end-1, :]
     end
-
-    return clockwise
-end
-
-function verify_trailing_edge(airfoil_points_list::Matrix{Float64}, c::Float64)
-    #Verify that starts with the trailing edge
-    if (airfoil_points_list[1, 1] == c && airfoil_points_list[1, 2] == 0) && (airfoil_points_list[end, 1] == c && airfoil_points_list[end, 2] == 0)
-    #Remove duplicate trailing edge
-    airfoil_points_list = airfoil_points_list[1:end-1,:]
-    
-    elseif airfoil_points_list[1, 1] != c # does not start with trailing edge
-        if airfoil_points_list[end, 1] == c # the trailing edge value is at the end
-            airfoil_points_list = circshift(airfoil_points_list,1)
-        else
-            error("the file must start from the trailing edge")
-
-        end
-    end
-return airfoil_points_list
-end
-
-"""
-    findTE(trailing_edge_points, c::Float64, airfoil_points_list::Matrix{Float64})
-
-Automatically detects the trailing edge points indexes
-"""
-function findTE(trailing_edge_points, c::Float64, airfoil_points_list::Matrix{Float64})
     atol = 1e-6
     while isempty(trailing_edge_points)
-        trailing_edge_points = findall(x -> isapprox(x, c; atol=atol), airfoil_points_list[:, 1])
-        atol = atol * 2
+        trailing_edge_points = findall(x -> isapprox(x, c; atol = atol), P[:, 1])
+        atol *= 2
     end
-    sort!(trailing_edge_points)
-    trailing_edge_points
+    return sort(trailing_edge_points), P
 end
 
 """
-detect_end(trailing_edge_points::Vector{Int64})
+    detect_end(trailing_edge_points) -> (sharp_end, sharp_idx)
 
-Automatically detects if the trailing edge is sharp or not
+A sharp trailing edge has one point, a blunt one two.
 """
-function detect_end(trailing_edge_points::Vector{Int64})
-    if length(trailing_edge_points) == 1
-        sharp_end = true
-        sharp_idx = 1
-        println("sharp edge")
-    elseif length(trailing_edge_points) == 2
-        sharp_end = false
-        sharp_idx = 2
-        println("non-shap edge")
-    else
-        error("Impossible to determine the trailing edge, please specify")
+function detect_end(trailing_edge_points::AbstractVector{<:Integer})
+    n = length(trailing_edge_points)
+    if n == 1
+        @debug "sharp trailing edge"
+        return true, 1
+    elseif n == 2
+        @debug "blunt trailing edge"
+        return false, 2
     end
-    return sharp_end, sharp_idx
+    throw(ArgumentError("cannot determine the trailing edge: $n points at x = chord (indices $trailing_edge_points), " *
+                        "a sharp trailing edge has one point and a blunt one two"))
 end
 
 """
-    findLE(leading_edge_points, c::Float64, airfoil_points_list::Matrix{Float64})
+    findLE(leading_edge_points, chord, P)
 
-Automatically detects the leeading edge points indexes
+The indices of the two points, one on each surface, at x = 0.07 `chord`, which bound the leading-edge spline: the
+points within a tolerance that doubles from 1e-5 until exactly two are found (neighbouring indices count once).
 """
-function findLE(leading_edge_points, c::Float64, airfoil_points_list::Matrix{Float64})
-
+function findLE(leading_edge_points, c::Float64, P::Matrix{Float64})
     atol = 1e-5
-    d = 0.07*c #Location of trailing points
+    d = 0.07 * c
     while length(leading_edge_points) != 2
-        leading_edge_points = findall(x -> isapprox(x, d; atol=atol), airfoil_points_list[:, 1])
-        atol = atol * 2
+        atol > c && throw(ArgumentError("cannot find the two points near x = 0.07 chord that bound the leading-edge " *
+                                        "spline: the airfoil needs points on both surfaces around x = $d"))
+        leading_edge_points = findall(x -> isapprox(x, d; atol = atol), P[:, 1])
+        atol *= 2
         if length(leading_edge_points) > 2
-            distance_ = abs.(leading_edge_points[1:end-1] - leading_edge_points[2:end])
-            neig_ = findall(x -> x==1, distance_)
-            deleteat!(leading_edge_points,neig_)
+            neighbours = findall(==(1), abs.(diff(leading_edge_points)))
+            deleteat!(leading_edge_points, neighbours)
         end
     end
-    sort!(leading_edge_points)
-    leading_edge_points
+    return sort(leading_edge_points)
 end
