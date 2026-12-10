@@ -18,6 +18,7 @@ makedocs(
         "Hybrid meshes" => "hybrid.md",
         "Meshing, parameters and Gridap" => "meshing.md",
         "Boundary-layer sizing" => "boundary_layer.md",
+        "Export to STAR-CCM+" => "export.md",
         "API reference" => "api.md",
         "Internals" => "internals.md",
     ],

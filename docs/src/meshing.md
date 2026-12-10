@@ -93,37 +93,10 @@ d'Alembert's paradox predicts.
 In 3D, `GmshDiscreteModel` reads the periodicity from the mesh: the faces z = 0 and z = Hz are glued, so no
 boundary condition is set on `zm` and `zp`.
 
-## Exporting to STAR-CCM+ and other solvers (CGNS)
+## Other solvers
 
-[`export_cgns`](@ref) writes a mesh as a CGNS file with one boundary per physical group, which Simcenter STAR-CCM+
-reads with *File > Import > Import Volume Mesh*.
-
-Two things stand in the way of writing CGNS with Gmsh directly:
-- the Gmsh library of the package is built without CGNS;
-- Gmsh writes one boundary per entity of the mesh, so a mesh exported as it is shows dozens of boundaries, `S_1`,
-  `S_2`, ..., instead of `airfoil`, `inlet`, ...
-
-`export_cgns` therefore does three things:
-1. it writes the mesh again with one entity per physical group;
-2. it has a Gmsh executable built with CGNS write the file, for example the official build from
-   [gmsh.info](https://gmsh.info);
-3. with HDF5.jl loaded, it names the boundaries, families and element sections after the groups.
-
-```julia
-using AirfoilGmsh, HDF5   # HDF5 names the boundaries after the groups
-
-_, geo = create_geofile("naca0012.csv", DomainMeshDivisions(Nz = DomainDivision(1, 1.0)),
-                        DomainInfo(dimension = 3, elements = :hex, Hz = 0.01), BoundaryLayer())
-export_cgns(create_msh(geo); gmsh_exe = "C:/gmsh-4.15.1-Windows64/gmsh.exe")   # -> naca0012_3D.cgns
-```
-
-The file has the boundaries `airfoil`, `inlet`, `outlet`, `limits`, `zm` and `zp`, and the cells are the section
-`fluid`. Instead of `gmsh_exe`, the path of Gmsh can be set once with `ENV["AIRFOILGMSH_GMSH"]`. Without HDF5 the
-boundaries keep Gmsh's names, `S_1` to `S_6`, in the order above.
-
-!!! tip "2D cases in STAR-CCM+"
-    STAR-CCM+ makes a 2D mesh from a 3D mesh one cell thick, with its *Convert to 2D* tool. The mesh above has one
-    layer of hexahedra (`Nz = DomainDivision(1, 1.0)`), with the face z = 0 as the boundary `zm`.
+[`export_cgns`](@ref) writes a mesh as a CGNS file with one boundary per physical group, for Simcenter STAR-CCM+
+and other solvers that read CGNS. See [Export to STAR-CCM+](export.md).
 
 `create_msh` also writes other formats from the extension of `output`, e.g. `.unv`, `.bdf` (Nastran), `.inp`
 (Abaqus) and `.su2`. These keep the entities of the mesh as they are.

@@ -2,6 +2,7 @@
 AirfoilGmsh = "e68ec710-8e48-43c5-af1a-c38c4248fd7b"
 Gridap = "56d4f2e9-7ea1-5844-9cf6-b9c51ca7ce8e"
 GridapGmsh = "3025c34a-b394-11e9-2a55-3fee550c04c8"
+HDF5 = "f67ccb44-e63f-5c2f-98bd-6dc0ccc4ba2f"
 Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
 
 [sources]
@@ -10,4 +11,5 @@ AirfoilGmsh = {path = ".."}
 [compat]
 Gridap = "0.18, 0.19, 0.20"
 GridapGmsh = "0.7"
+HDF5 = "0.17"
 Plots = "1"

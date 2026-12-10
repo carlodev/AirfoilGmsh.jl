@@ -28,6 +28,8 @@ in 3D.
 - **No Gmsh installation needed**: meshing runs through the Gmsh library of
   [Gmsh.jl](https://github.com/JuliaFEM/Gmsh.jl).
 - **Boundary-layer sizing** from the Reynolds number. See [Boundary-layer sizing](boundary_layer.md).
+- **Export to STAR-CCM+**: CGNS files with one named boundary per physical group. See
+  [Export to STAR-CCM+](export.md).
 
 ## Installation
 

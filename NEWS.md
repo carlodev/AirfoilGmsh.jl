@@ -23,6 +23,7 @@ A rewrite of the package. The `.geo` writer, the meshes and the API are new; the
 - **`export_cgns`**: writes a mesh as CGNS, e.g. for STAR-CCM+, with one boundary per physical group.
   - The file is written by a Gmsh executable built with CGNS.
   - With HDF5.jl loaded (a package extension), the boundaries are named after the groups.
+  - Documented in the new page *Export to STAR-CCM+* and in `examples/08_export_starccm.jl`.
 - **Physical groups for Gridap**: `airfoil`, `inlet`, `outlet`, `limits`, `zm`, `zp` and `fluid`.
   - Every boundary curve and point belongs to exactly one group.
   - The groups are sorted by bounding box, so they stay right when the parameters change.
