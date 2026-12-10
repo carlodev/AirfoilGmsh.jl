@@ -77,6 +77,23 @@ mktempdir() do dir
         @test dat_to_csv(dat, joinpath(dir, "other.csv")) == joinpath(dir, "other.csv")
     end
 
+    @testset "from_url_to_csv: line ends and the CSV name (offline, file:// URLs)" begin
+        selig = "NACA 2412\n" * join(("  $(round(a, digits = 6))  $(round(b, digits = 6))" for (a, b) in zip(x, y)), "\n") * "\n"
+        xs, ys = round.(x, digits = 6), round.(y, digits = 6)
+        fileurl(f) = "file://" * (Sys.iswindows() ? "/" * replace(f, '\\' => '/') : f)
+        for (ends, eol) in (("unix", "\n"), ("windows", "\r\n"))
+            dat = joinpath(dir, "naca2412_$ends.dat")
+            write(dat, replace(selig, "\n" => eol))
+            out = joinpath(dir, "url_$ends.csv")
+            @test from_url_to_csv(fileurl(dat), out) == out                   # the name as the second argument (PR #6)
+            @test read_airfoil(out) == (xs, ys)
+            @test from_url_to_csv(fileurl(dat); output = out) == out          # or as a keyword
+        end
+        dat = joinpath(dir, "naca2412_unix.dat")
+        @test cd(() -> from_url_to_csv(fileurl(dat), ""), dir) == "naca2412_unix.csv"   # empty name: the default
+        @test isfile(joinpath(dir, "naca2412_unix.csv"))
+    end
+
     @testset "airfoil name from a URL" begin
         @test airfoil_name_from_url("https://m-selig.ae.illinois.edu/ads/coord/e387.dat") == "e387"
         @test airfoil_name_from_url("http://airfoiltools.com/airfoil/seligdatfile?airfoil=sd7003-il") == "sd7003-il"

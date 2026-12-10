@@ -109,12 +109,16 @@ end
 
 """
     from_url_to_csv(url; output = "<airfoil name>.csv") -> output
+    from_url_to_csv(url, output) -> output
 
 Download the airfoil `.dat` file at `url` and write it as the CSV file that [`create_geofile`](@ref) reads, by
-default in the current folder, named after the airfoil. Selig and Lednicer files are read, see [`parse_dat`](@ref).
+default in the current folder, named after the airfoil. The name of the CSV file can be given as `output`, as a
+keyword or as the second argument. Selig and Lednicer files are read, with Unix (LF) or Windows (CRLF) line ends, see
+[`parse_dat`](@ref).
 ```julia
 from_url_to_csv("https://m-selig.ae.illinois.edu/ads/coord/e387.dat")                  # -> "e387.csv"
 from_url_to_csv("http://airfoiltools.com/airfoil/seligdatfile?airfoil=sd7003-il")     # -> "sd7003-il.csv"
+from_url_to_csv("https://m-selig.ae.illinois.edu/ads/coord/e387.dat", "data/E387.csv") # -> "data/E387.csv"
 ```
 """
 function from_url_to_csv(url::AbstractString; output::AbstractString = airfoil_name_from_url(url) * ".csv")
@@ -122,6 +126,10 @@ function from_url_to_csv(url::AbstractString; output::AbstractString = airfoil_n
     P = parse_dat(text)
     return write_airfoil_csv(output, P[:, 1], P[:, 2])
 end
+
+# The CSV name as the second argument, as in from_url_to_csv(url, filename) of PR #6. An empty name keeps the default.
+from_url_to_csv(url::AbstractString, output::AbstractString) =
+    isempty(output) ? from_url_to_csv(url) : from_url_to_csv(url; output)
 
 """
     naca4(code; n = 100) -> (x, y)

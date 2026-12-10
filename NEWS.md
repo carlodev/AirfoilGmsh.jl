@@ -30,7 +30,8 @@ A rewrite of the package. The `.geo` writer, the meshes and the API are new; the
 - **Airfoil coordinates**:
   - `naca4` gives NACA 4-digit airfoils, and `dat_to_csv` reads Selig and Lednicer `.dat` files.
   - `write_airfoil_csv` writes coordinates to a CSV file.
-  - `from_url_to_csv` also reads the Lednicer format and takes an `output` name.
+  - `from_url_to_csv` also reads the Lednicer format and Unix line ends, and takes the name of the CSV file, as
+    `output = ...` or as the second argument (from PR #6 by Bart Janssens).
   - CSV files may have any separator, a header or none, and run clockwise.
 - **`cst_fit`**: fits CST weights by linear least squares.
 - **`BoundaryLayer(Re, H)`**: sizes the boundary layer from the Reynolds number. It joins `first_cell_height` and
