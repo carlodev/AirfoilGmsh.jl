@@ -20,6 +20,9 @@ A rewrite of the package. The `.geo` writer, the meshes and the API are new; the
 - **Parametric `.geo`**: the angle of attack, the domain, node counts and sizes are Gmsh GUI parameters.
 - **`create_msh`**: meshes a `.geo` with the bundled Gmsh library and can override its parameters.
 - **`element_counts`**: counts the elements of each type in a mesh.
+- **`export_cgns`**: writes a mesh as CGNS, e.g. for STAR-CCM+, with one boundary per physical group.
+  - The file is written by a Gmsh executable built with CGNS.
+  - With HDF5.jl loaded (a package extension), the boundaries are named after the groups.
 - **Physical groups for Gridap**: `airfoil`, `inlet`, `outlet`, `limits`, `zm`, `zp` and `fluid`.
   - Every boundary curve and point belongs to exactly one group.
   - The groups are sorted by bounding box, so they stay right when the parameters change.

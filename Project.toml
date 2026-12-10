@@ -8,11 +8,18 @@ Downloads = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
 Gmsh = "705231aa-382f-11e9-3f0c-b7cb4346fdeb"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 
+[weakdeps]
+HDF5 = "f67ccb44-e63f-5c2f-98bd-6dc0ccc4ba2f"
+
+[extensions]
+AirfoilGmshHDF5Ext = "HDF5"
+
 [compat]
 Downloads = "1"
 Gmsh = "0.3"
 Gridap = "0.18, 0.19, 0.20"
 GridapGmsh = "0.7"
+HDF5 = "0.17"
 LinearAlgebra = "1"
 Test = "1"
 julia = "1.10"
@@ -20,7 +27,8 @@ julia = "1.10"
 [extras]
 Gridap = "56d4f2e9-7ea1-5844-9cf6-b9c51ca7ce8e"
 GridapGmsh = "3025c34a-b394-11e9-2a55-3fee550c04c8"
+HDF5 = "f67ccb44-e63f-5c2f-98bd-6dc0ccc4ba2f"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Gridap", "GridapGmsh", "Test"]
+test = ["Gridap", "GridapGmsh", "HDF5", "Test"]

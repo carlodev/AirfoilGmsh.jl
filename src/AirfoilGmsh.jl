@@ -44,6 +44,10 @@ include("CreateGeoFile.jl")
 export create_msh, element_counts
 include("Meshing.jl")
 
+# Exporting meshes to other solvers (CGNS, e.g. for STAR-CCM+)
+export export_cgns
+include("Export.jl")
+
 # Boundary-layer sizing from the Reynolds number
 export boundary_layer_characteristics, bl_height, first_cell_height
 include("BLanalysis.jl")

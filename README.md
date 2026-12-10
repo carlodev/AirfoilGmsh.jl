@@ -38,6 +38,7 @@ with the package. The meshes follow the conventions of [Gridap](https://github.c
 - **Ready for Gridap**: physical groups `airfoil`, `inlet`, `outlet`, `limits`, `zm`, `zp` and `fluid`, with every
   boundary vertex in exactly one group.
 - **No Gmsh installation needed**: meshing runs through the Gmsh library of [Gmsh.jl](https://github.com/JuliaFEM/Gmsh.jl).
+- **Export to STAR-CCM+ and other CGNS solvers**, with one named boundary per physical group.
 - **Boundary-layer sizing** from the Reynolds number.
 
 ## Installation
@@ -246,6 +247,21 @@ surfaces only: its curves and points are glued to their `zm` copies.
 
 [`examples/07_gridap_potential_flow.jl`](examples/07_gridap_potential_flow.jl) solves potential flow around an
 airfoil with these tags as boundary conditions.
+
+### Exporting to STAR-CCM+ (CGNS)
+
+`export_cgns` writes the mesh as a CGNS file with one boundary per physical group: `airfoil`, `inlet`, `outlet`,
+`limits`, `zm`, `zp`. STAR-CCM+ reads it with *File > Import > Import Volume Mesh*. The bundled Gmsh library is
+built without CGNS, so the file is written by a Gmsh executable that has it, such as the official build from
+[gmsh.info](https://gmsh.info). With HDF5.jl loaded, the boundaries are named after the groups; without it, they
+keep Gmsh's names `S_1` to `S_6`.
+
+```julia
+using AirfoilGmsh, HDF5
+_, geo = create_geofile("naca0012.csv", DomainMeshDivisions(Nz = DomainDivision(1, 1.0)),   # one cell thick:
+                        DomainInfo(dimension = 3, elements = :hex, Hz = 0.01), BoundaryLayer()) # STAR-CCM+ converts it to 2D
+export_cgns(create_msh(geo); gmsh_exe = "C:/gmsh-4.15.1-Windows64/gmsh.exe")
+```
 
 ### Boundary layer from the Reynolds number
 
