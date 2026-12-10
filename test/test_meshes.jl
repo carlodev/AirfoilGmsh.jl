@@ -13,14 +13,14 @@ const DIVS = DomainMeshDivisions(Inlet = DomainDivision(20, 1.0), Vertical = Dom
                                  Shear = DomainDivision(15, 1.1), Airfoil_Top = DomainDivision(40, 1.0),
                                  Airfoil_Bottom = DomainDivision(30, 1.0), Edge = DomainDivision(5, 1.0),
                                  Nz = DomainDivision(3, 1.0))
-const BL_STRUCTURED = BoundaryLayer(H_levels = 0.1, N_levels = 10, G = 1.1)
+const BL_STRUCTURED = BoundaryLayer(H_levels = 0.3, N_levels = 10, G = 1.1)   # clears the thick, cambered NACA 6422
 const BL_HYBRID = BoundaryLayer(H_levels = 0.02, N_levels = 10, G = 1.15)
 const SIZES = HybridSizes(farfield = 1.0, wake = 0.1, wake_width = 0.2)
 const SIZES_UPSTREAM = HybridSizes(farfield = 1.0, wake = 0.1, wake_width = 0.2, upstream = 0.1, upstream_length = 6.0)
 
 "Area and perimeter of the airfoil polygon (its spline differs by O(h²))."
-function airfoil_polygon(csv)
-    P = get_coordinates(AirfoilParams(csv))
+function airfoil_polygon(csv, chord = 1.0)
+    P = get_coordinates(AirfoilParams(csv, chord))
     n = size(P, 1)
     area = abs(sum(P[i, 1] * P[mod1(i + 1, n), 2] - P[mod1(i + 1, n), 1] * P[i, 2] for i in 1:n)) / 2
     perimeter = sum(hypot(P[mod1(i + 1, n), 1] - P[i, 1], P[mod1(i + 1, n), 2] - P[i, 2]) for i in 1:n)
@@ -39,6 +39,15 @@ end
 "Number of nodes in a .msh file."
 mesh_nodes(msh) = with_gmsh(() -> (gmsh.open(msh); length(gmsh.model.mesh.getNodes()[1])))
 
+"Number of inverted cells in a .msh file: cells whose signed inverse condition number is not positive."
+function inverted_cells(msh)
+    with_gmsh() do
+        gmsh.open(msh)
+        _, tags, _ = gmsh.model.mesh.getElements(gmsh.model.getDimension())
+        count(<=(0), gmsh.model.mesh.getElementQualities(reduce(vcat, tags), "minSICN"))
+    end
+end
+
 """
 Mesh the airfoil `name` with the options `args` and check the mesh in Gridap; `cell` is the one expected cell type.
 Returns the .msh file and its cell count.
@@ -51,6 +60,7 @@ function check_mesh(dir, name, cell, args...; label = "")
     msh = create_msh(geo)
     counts = element_counts(msh)
     @test collect(keys(counts)) == [cell]   # one cell type, as GridapGmsh needs
+    @test inverted_cells(msh) == 0
 
     model = GmshDiscreteModel(msh)
     names = get_face_labeling(model).tag_to_name
@@ -92,6 +102,26 @@ mktempdir() do dir
         @test nhex == nquad * DIVS.Nz.numdiv
         check_mesh(dir, "E387", "Tetrahedron", DIVS, DomainInfo(dimension = 3, elements = :tetra, inlet_shape = :straight),
                    BL_STRUCTURED; label = "structured 3D tetra, straight inlet")
+    end
+
+    @testset "structured, chord 2" begin
+        # the band edge is H_levels above and below the trailing edge, and the wake follows the chord line, for any chord
+        x, y = naca4("0012"; n = 60)
+        csv = write_airfoil_csv(joinpath(dir, "chord2.csv"), 2 .* x, 2 .* y)
+        H = 0.6
+        _, geo = create_geofile(csv, DIVS, DomainInfo(dimension = 2, chord = 2.0, AoA = 8.0, C = 12.0, L = 12.0),
+                                BoundaryLayer(H_levels = H, N_levels = 10, G = 1.1))
+        points = with_gmsh() do
+            gmsh.open(geo)
+            [gmsh.model.getValue(0, t, Float64[]) for (_, t) in gmsh.model.getEntities(0)]
+        end
+        at(px, py) = any(p -> isapprox(p[1], px; atol = 1e-9) && isapprox(p[2], py; atol = 1e-9), points)
+        @test at(2cosd(8), -2sind(8) + H) && at(2cosd(8), -2sind(8) - H)
+        @test at(12.0, -12sind(8) + H) && at(12.0, -12sind(8) - H)   # at the outlet x = L, on the chord line scaled by L/chord
+        msh = create_msh(geo)
+        @test inverted_cells(msh) == 0
+        area, _ = airfoil_polygon(csv, 2.0)
+        @test sum(∫(1)Measure(Triangulation(GmshDiscreteModel(msh)), 2)) ≈ π * 12^2 / 2 + 2 * 12 * 12 - area rtol = 5e-3
     end
 
     @testset "hybrid" begin

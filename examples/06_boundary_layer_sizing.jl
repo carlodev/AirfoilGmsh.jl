@@ -11,7 +11,7 @@ using Printf
 
 out = mkpath(joinpath(@__DIR__, "output"))
 
-H = 0.05   # band thickness, chords
+H = 0.25   # band thickness, chords: the refinement band of the structured mesh must clear the airfoil
 @printf("%8s %10s %10s %6s %8s %8s\n", "Re", "y+=1 h0", "h0 used", "G", "N_levels", "δ99")
 for Re in (5e4, 2e5, 1e6, 5e6)
     bl = BoundaryLayer(Re, H)

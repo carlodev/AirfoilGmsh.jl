@@ -33,6 +33,10 @@ A rewrite of the package. The `.geo` writer, the meshes and the API are new; the
   `bl_height`.
 - **Errors and warnings**: the options are checked before anything is written. Bad options raise an `ArgumentError`
   that names the option to change.
+  - The structured mesh checks that its refinement band clears the airfoil. The band's edge is straight from the
+    leading edge to the trailing edge, so a thin band could cut through a thick or cambered airfoil. The error
+    suggests a thick enough band.
+- **Fixed**: the refinement band and the wake of the structured mesh for a chord other than 1.
 - A test suite that loads every kind of mesh in Gridap, documentation, examples and mesh images.
 
 ### Breaking changes

@@ -114,13 +114,18 @@ The default mesh is a C-mesh of transfinite blocks. A refinement band `H_levels`
 along its wake to the outlet, with `N_levels` nodes across it, growing by `G` from the wall. The far-field blocks
 grow outward by the `Vertical` progression and downstream by the `Shear` one.
 
+The band's edge is an arc of radius `H_levels` around the leading edge, then a straight line to `H_levels` above
+and below the trailing edge. A thick or cambered airfoil therefore needs a thicker band. `create_geofile` checks
+that the band clears the airfoil and suggests a value if it does not. The default, 0.35 chords, clears every
+airfoil in `data/`.
+
 ```julia
 divs = DomainMeshDivisions(Inlet = DomainDivision(40, 1.0),        # around the leading edge (x < 0.07 chords)
                            Vertical = DomainDivision(35, 1.12),    # band -> far field, growing outward
                            Shear = DomainDivision(50, 1.08),       # along the wake, growing downstream
                            Airfoil_Top = DomainDivision(100, 1.0), Airfoil_Bottom = DomainDivision(70, 1.0))
 create_geofile("naca4412.csv", divs, DomainInfo(dimension = 2, AoA = 4.0),
-               BoundaryLayer(H_levels = 0.12, N_levels = 30, G = 1.12))
+               BoundaryLayer(H_levels = 0.2, N_levels = 30, G = 1.12))
 ```
 
 ![Structured C-mesh: domain with its physical groups, near field and leading edge](docs/src/assets/structured.png)
@@ -133,7 +138,7 @@ rectangle [x, L] × [-y, y]. A blunt trailing edge gets one more block behind it
 
 ```julia
 create_geofile("NACA6422.csv", divs, DomainInfo(dimension = 2, inlet_shape = :straight, inlet_corner = (-3.0, 2.0)),
-               BoundaryLayer(H_levels = 0.1, N_levels = 25, G = 1.12))
+               BoundaryLayer(H_levels = 0.3, N_levels = 30, G = 1.12))
 ```
 
 ![Structured mesh with a straight inlet and a blunt trailing edge](docs/src/assets/structured_straight.png)
@@ -245,8 +250,8 @@ airfoil with these tags as boundary conditions.
 ### Boundary layer from the Reynolds number
 
 ```julia
-bl = BoundaryLayer(2e5, 0.05)   # Re = 2e5, a band 0.05 chords thick
-# BoundaryLayer(H_levels = 0.0502, N_levels = 42.0, G = 1.1, Reynolds = 200000, h0 = 0.000103)  (rounded here)
+bl = BoundaryLayer(2e5, 0.25)   # Re = 2e5, a band 0.25 chords thick
+# BoundaryLayer(H_levels = 0.2504, N_levels = 62.0, G = 1.1, Reynolds = 200000, h0 = 7.5e-5)  (rounded here)
 ```
 
 The first cell is placed at y⁺ ≈ 1 (`first_cell_height(Re) = √74 Re^(-13/14)` chords). A growth ratio between 1.1

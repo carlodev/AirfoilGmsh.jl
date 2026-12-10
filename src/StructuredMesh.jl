@@ -29,8 +29,8 @@ function write_structured!(g::GeoFile, m::MeshSetup)
     af = write_airfoil!(g, a)
 
     section(g, "Blocks")
-    # y of the wake line through the trailing-edge point i at x = s (the chord line turned by AoA, scaled by s)
-    wake_y(i, s) = "$s*(" * rot_y(P[i, 1], P[i, 2]) * ")"
+    # y of the wake line through the trailing-edge point i at x = s (the chord line turned by AoA, scaled by s/chord)
+    wake_y(i, s) = "$s/chord*(" * rot_y(P[i, 1], P[i, 2]) * ")"
     # Far field: the limits are split at x = 0, chord and L (F0, F1, F2); W1, W2 end the wake line(s) at the outlet
     F0t, F0b = point!(g, 0, "Y_limits"), point!(g, 0, "-Y_limits")
     F1t, F1b = point!(g, "chord", "Y_limits"), point!(g, "chord", "-Y_limits")
@@ -106,19 +106,33 @@ end
 """
     check_structured_far_field(m)
 
-The far field must contain the refinement band: `Refinement_offset` around the leading edge, and above and below
-the trailing edge and the wake up to the outlet. With the straight inlet `Inlet` must also have enough nodes for
-the three pieces of the polyline, and a warning tells when its corners give skewed cells (see `write_structured!`).
+The refinement band must clear the airfoil (see [`band_clearance`](@ref)), and the far field must contain it:
+`Refinement_offset` around the leading edge, and above and below the trailing edge and the wake up to the outlet.
+With the straight inlet `Inlet` must also have enough nodes for the three pieces of the polyline, and a warning
+tells when its corners give skewed cells (see `write_structured!`).
 """
 function check_structured_far_field(m::MeshSetup)
     info, a = m.info, m.airfoil
     x_in, y_lim = far_field_box(info)
     ro = m.bl.H_levels
+    ro > 0 || throw(ArgumentError("Structured mesh: H_levels must be positive, got $ro"))
+    gap = band_clearance(a, info.AoA, ro)
+    if gap < MIN_BAND_CLEARANCE * ro
+        h = ceil(ro; digits = 2)
+        while band_clearance(a, info.AoA, h) < 0.25h && h < info.C
+            h += 0.01
+        end
+        what = gap <= 0 ? "cuts through the airfoil" : "comes within $(round(gap, sigdigits = 2)) of the airfoil"
+        throw(ArgumentError("Structured mesh: the refinement band, H_levels = $ro thick, $what (at AoA = $(info.AoA)). Its edge is " *
+                            "an arc of radius H_levels around the leading edge, then a straight line to H_levels above and below " *
+                            "the trailing edge, so it must clear the thickest part of the airfoil: use a thicker band, e.g. " *
+                            "BoundaryLayer(H_levels = $(round(h, digits = 2)), ...)"))
+    end
     x_in < -ro || throw(ArgumentError("Structured mesh: the inlet x = $x_in must be ahead of the refinement arc around the leading edge " *
                                       "(radius Refinement_offset = H_levels = $ro): move inlet_corner upstream"))
     # heights of the band edge as the .geo writes them (the arc, and the wake line at x = chord and x = L)
     P = get_coordinates(a)
-    y_at(i, s) = s * (-P[i, 1] * sind(info.AoA) + P[i, 2] * cosd(info.AoA))
+    y_at(i, s) = s / info.chord * (-P[i, 1] * sind(info.AoA) + P[i, 2] * cosd(info.AoA))
     te1, te2 = a.points.trailing_edge[1], a.points.trailing_edge[end]
     ys = [ro * cosd(info.AoA), -ro * cosd(info.AoA), y_at(te1, info.chord) + ro, y_at(te1, info.L) + ro,
           y_at(te2, info.chord) - ro, y_at(te2, info.L) - ro]
@@ -139,4 +153,34 @@ function check_structured_far_field(m::MeshSetup)
                        "the cells on the grid lines from the inlet corners to the leading edge have angles down to about " *
                        "$(round(Int, skew))°. A corner with |x| closer to y gives better cells (45° for |x| = y)."
     return nothing
+end
+
+# The band must leave at least this fraction of its thickness between its edge and the airfoil
+const MIN_BAND_CLEARANCE = 0.1
+
+"""
+    band_clearance(airfoil, AoA, H) -> distance
+
+The smallest distance between the airfoil and the edge of the refinement band of the structured mesh, `H` thick, as
+`write_structured!` draws it:
+- the arc of radius `H` around the origin, which must enclose the leading-edge spline;
+- the straight lines from the ends of that arc to the points `H` above and below the trailing edge, which must pass
+  above the upper and below the lower surface.
+
+Negative when the band edge cuts through the airfoil. `create_geofile` requires at least
+`$(MIN_BAND_CLEARANCE) H`. A thin or strongly cambered airfoil needs a band thicker than its height above the chord
+line.
+"""
+function band_clearance(a::AirfoilParams, AoA::Real, H::Real)
+    P = get_coordinates(a)
+    s, c = sind(AoA), cosd(AoA)
+    p(i) = (P[i, 1] * c + P[i, 2] * s, -P[i, 1] * s + P[i, 2] * c)   # the point i turned by AoA, as in the .geo
+    te1, te2 = a.points.trailing_edge[1], a.points.trailing_edge[end]
+    le1, le2 = a.points.leading_edge
+    # signed distance of q from the line through A and B, positive on its left
+    left(q, A, B) = ((B[1] - A[1]) * (q[2] - A[2]) - (B[2] - A[2]) * (q[1] - A[1])) / hypot(B[1] - A[1], B[2] - A[2])
+    top = minimum(left(p(i), (a.chord * c, p(te1)[2] + H), (H * s, H * c)) for i in te1:le1)
+    bottom = minimum(left(p(i), (-H * s, -H * c), (a.chord * c, p(te2)[2] - H)) for i in bottom_points(a))
+    nose = minimum(H - hypot(p(i)...) for i in le1:le2)
+    return min(top, bottom, nose)
 end

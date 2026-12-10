@@ -157,9 +157,12 @@ end
 
 The layer of stretched cells at the wall: thickness `H_levels` (chords), `N_levels` nodes across it, growing
 by `G` from the wall, so the first height is `H_levels (G - 1) / (G^(N_levels - 1) - 1)`. In the structured mesh
-it is the refinement band around the airfoil and its wake; in the hybrid mesh the boundary layer (field or
-band). `Reynolds` and `h0` are not used by `create_geofile`: they record the values a `BoundaryLayer` was sized
-from, see `BoundaryLayer(Re, H)` and [`boundary_layer_characteristics`](@ref).
+it is the refinement band around the airfoil and its wake. That band's edge is straight from the leading edge to
+the trailing edge, so `H_levels` must exceed the height of the airfoil above (and below) its chord line:
+`create_geofile` checks it and suggests a value. The default 0.35 clears every airfoil in `data/`. In the hybrid
+mesh it is the boundary layer (field or band), a few percent of the chord. `Reynolds` and `h0` are not used by
+`create_geofile`: they record the values a `BoundaryLayer` was sized from, see `BoundaryLayer(Re, H)` and
+[`boundary_layer_characteristics`](@ref).
 """
 Base.@kwdef mutable struct BoundaryLayer
     H_levels::Float64 = 0.35

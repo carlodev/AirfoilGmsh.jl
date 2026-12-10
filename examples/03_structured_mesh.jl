@@ -23,7 +23,9 @@ divs = DomainMeshDivisions(
 
 # 2. The refinement band around the airfoil and its wake: H_levels thick, N_levels nodes across, growing by G from
 #    the wall, so the first cell is H_levels (G - 1) / (G^(N_levels - 1) - 1) high.
-bl = BoundaryLayer(H_levels = 0.12, N_levels = 30, G = 1.12)
+#    Its edge is straight from the arc around the leading edge to above the trailing edge, so H_levels must exceed the
+#    height of the airfoil above its chord line: create_geofile checks it and suggests a value.
+bl = BoundaryLayer(H_levels = 0.2, N_levels = 30, G = 1.12)
 
 # 3. Curved inlet (default): a half circle of radius C around the leading edge, limits y = ±C, outlet x = L.
 _, geo = create_geofile(airfoil("sd7003s"), divs, DomainInfo(dimension = 2, AoA = 4.0, C = 8.0, L = 10.0), bl)
@@ -32,7 +34,7 @@ println(basename(create_msh(geo)), ": ", element_counts(joinpath(out, "sd7003s_2
 # 4. Straight inlet: the rectangle [-C, L] × [-C, C], or [x, L] × [-y, y] with the top inlet corner (x, y).
 #    NACA6422.csv has a blunt trailing edge: one more block behind its base, with Edge nodes across.
 info = DomainInfo(dimension = 2, elements = :tri, inlet_shape = :straight, inlet_corner = (-3.0, 2.0))
-_, geo = create_geofile(airfoil("NACA6422"), divs, info, BoundaryLayer(H_levels = 0.1, N_levels = 25, G = 1.12))
+_, geo = create_geofile(airfoil("NACA6422"), divs, info, BoundaryLayer(H_levels = 0.3, N_levels = 30, G = 1.12))   # thick, cambered: a thicker band
 println(basename(create_msh(geo)), ": ", element_counts(joinpath(out, "NACA6422_2D.msh")))
 
 # 5. 3D: the 2D mesh extruded over the span Hz (in chords) in Nz layers, hexahedra (or tetrahedra), periodic in z.

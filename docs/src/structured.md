@@ -28,6 +28,12 @@ The refinement band is set by [`BoundaryLayer`](@ref):
 - it has `N_levels` nodes across;
 - its cells grow by `G` from the wall, so the first cell is `H_levels (G - 1) / (G^(N_levels - 1) - 1)` high.
 
+The band's edge is an arc of radius `H_levels` around the leading edge, then a straight line to `H_levels` above
+and below the trailing edge. A thick or cambered airfoil therefore needs a thicker band: the NACA 6422 below needs
+at least 0.19 chords, the NACA 4412 0.11. `create_geofile` checks that the band clears the airfoil by at least 10 % of
+its thickness, and suggests a value when it does not. The default, 0.35 chords, clears every airfoil in `data/`
+from -10° to 15°.
+
 ```julia
 divs = DomainMeshDivisions(
     Inlet          = DomainDivision(40, 1.0),
@@ -36,7 +42,7 @@ divs = DomainMeshDivisions(
     Airfoil_Top    = DomainDivision(100, 1.0),
     Airfoil_Bottom = DomainDivision(70, 1.0),
 )
-bl = BoundaryLayer(H_levels = 0.12, N_levels = 30, G = 1.12)
+bl = BoundaryLayer(H_levels = 0.2, N_levels = 30, G = 1.12)
 _, geo = create_geofile("naca4412.csv", divs, DomainInfo(dimension = 2, AoA = 4.0), bl)
 create_msh(geo)
 ```
@@ -59,7 +65,7 @@ down the wake, with `Edge` nodes across it.
 
 ```julia
 info = DomainInfo(dimension = 2, inlet_shape = :straight, inlet_corner = (-3.0, 2.0))
-create_geofile("NACA6422.csv", divs, info, BoundaryLayer(H_levels = 0.1, N_levels = 25, G = 1.12))
+create_geofile("NACA6422.csv", divs, info, BoundaryLayer(H_levels = 0.3, N_levels = 30, G = 1.12))
 ```
 
 ![Structured mesh with a straight inlet and a blunt trailing edge](assets/structured_straight.png)
@@ -81,6 +87,7 @@ create_geofile("E387.csv", DomainMeshDivisions(Nz = DomainDivision(8, 1.0)),
 
 [`create_geofile`](@ref) checks the options before it writes anything, and an `ArgumentError` names the option to
 change. It rejects, for example:
+- a refinement band that cuts through the airfoil, or nearly touches it;
 - limits that do not enclose the refinement band at the given angle of attack;
 - an inlet too close to the band around the leading edge;
 - an `inlet_corner` that is not ahead of and above the airfoil;

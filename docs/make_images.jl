@@ -106,7 +106,7 @@ save(p, name) = (savefig(p, joinpath(ASSETS, name)); println("wrote ", name, " (
 # Structured C-mesh, NACA 4412 at 4°
 divs = DomainMeshDivisions(Inlet = DomainDivision(40, 1.0), Vertical = DomainDivision(35, 1.12), Shear = DomainDivision(50, 1.08),
                            Airfoil_Top = DomainDivision(100, 1.0), Airfoil_Bottom = DomainDivision(70, 1.0))
-_, geo = create_geofile(naca("4412"), divs, DomainInfo(dimension = 2, AoA = 4.0), BoundaryLayer(H_levels = 0.12, N_levels = 30, G = 1.12))
+_, geo = create_geofile(naca("4412"), divs, DomainInfo(dimension = 2, AoA = 4.0), BoundaryLayer(H_levels = 0.2, N_levels = 30, G = 1.12))
 structured = mesh_lines(create_msh(geo))
 
 # Structured, straight inlet, blunt trailing edge
@@ -114,7 +114,7 @@ divs_b = DomainMeshDivisions(Inlet = DomainDivision(60, 1.0), Vertical = DomainD
                              Airfoil_Top = DomainDivision(100, 1.0), Airfoil_Bottom = DomainDivision(70, 1.0), Edge = DomainDivision(9, 1.0))
 _, geo = create_geofile(airfoil("NACA6422"), divs_b,
                         DomainInfo(dimension = 2, inlet_shape = :straight, inlet_corner = (-3.0, 2.0)),
-                        BoundaryLayer(H_levels = 0.1, N_levels = 25, G = 1.12))
+                        BoundaryLayer(H_levels = 0.3, N_levels = 30, G = 1.12))
 straight = mesh_lines(create_msh(geo))
 
 # Hybrid: Gmsh boundary-layer field, triangles, upstream box to the curved inlet
@@ -171,7 +171,7 @@ save(plot(panel(structured, hero; title = "structured C-mesh"),
 divs3 = DomainMeshDivisions(Inlet = DomainDivision(30, 1.0), Vertical = DomainDivision(25, 1.15), Shear = DomainDivision(30, 1.1),
                             Airfoil_Top = DomainDivision(60, 1.0), Airfoil_Bottom = DomainDivision(40, 1.0), Nz = DomainDivision(8, 1.0))
 _, geo = create_geofile(airfoil("E387"), divs3, DomainInfo(dimension = 3, AoA = 6.0, Hz = 0.5, elements = HEX()),
-                        BoundaryLayer(H_levels = 0.1, N_levels = 20, G = 1.12))
+                        BoundaryLayer(H_levels = 0.2, N_levels = 20, G = 1.12))
 msh3 = create_msh(geo)
 
 "The corners of the 2D elements of the surfaces in the physical group `name`, one vector per surface."

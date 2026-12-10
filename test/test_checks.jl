@@ -30,6 +30,24 @@ mktempdir() do dir
         @test_throws ArgumentError create_geofile(csv, DomainInfo(dimension = 2, inlet_shape = :straight, inlet_corner = (-0.1, 3.0)))
         @test_throws ArgumentError create_geofile(csv, DomainMeshDivisions(Inlet = DomainDivision(3, 1.0)),
                                                   DomainInfo(dimension = 2, inlet_shape = :straight), BoundaryLayer())
+        # the structured band must clear the airfoil: its edge is straight from the nose arc to above the trailing edge
+        thick = copy_airfoil("NACA6422", dir)
+        err = try
+            create_geofile(thick, divs, DomainInfo(dimension = 2), BoundaryLayer(H_levels = 0.1, N_levels = 25, G = 1.12))
+        catch e
+            e
+        end
+        @test err isa ArgumentError && occursin("cuts through the airfoil", err.msg)
+        # the thickness it suggests works
+        h = parse(Float64, match(r"H_levels = ([0-9.]+), \.\.\.", err.msg)[1])
+        @test endswith(create_geofile(thick, divs, DomainInfo(dimension = 2), BoundaryLayer(H_levels = h, N_levels = 25, G = 1.12))[2],
+                       "NACA6422_2D.geo")
+        naca = write_airfoil_csv(joinpath(dir, "naca4412.csv"), naca4("4412")...)
+        @test_throws ArgumentError create_geofile(naca, divs, DomainInfo(dimension = 2), BoundaryLayer(H_levels = 0.05, N_levels = 25, G = 1.1))
+        # band_clearance scales with the chord
+        x, y = naca4("4412")
+        naca2 = write_airfoil_csv(joinpath(dir, "naca4412x2.csv"), 2 .* x, 2 .* y)
+        @test AirfoilGmsh.band_clearance(AirfoilParams(naca2, 2.0), 6.0, 0.4) ≈ 2 * AirfoilGmsh.band_clearance(AirfoilParams(naca), 6.0, 0.2)
         # nothing is written when the options are wrong
         @test !isfile(geo2)
     end
