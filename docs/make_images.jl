@@ -7,7 +7,8 @@
 
 ENV["GKSwstype"] = "100"   # GR without a window
 using AirfoilGmsh, Plots
-using AirfoilGmsh: gmsh, with_gmsh
+using AirfoilGmsh: gmsh, with_gmsh, MeshAirfoil
+using AirfoilTools: AirfoilPoints, CSTDesign, selig
 
 const ASSETS = joinpath(@__DIR__, "src", "assets")
 const DATA = joinpath(@__DIR__, "..", "data")
@@ -200,7 +201,7 @@ view = (sin(θ) * cos(φ), sin(φ), cos(θ) * cos(φ))   # towards the viewer
 near_airfoil(s) = hypot((s[1] + s[4]) / 2 - 0.45, (s[2] + s[5]) / 2) < 0.75
 back = filter(near_airfoil, mesh_lines(msh3; surface_group = "zm").cells)
 # the airfoil faces that face the viewer (normals oriented away from the inside of the airfoil)
-outline = let P = get_coordinates(AirfoilParams(joinpath(WORK, "E387.csv")))
+outline = let P = MeshAirfoil(joinpath(WORK, "E387.csv"), 1.0).P
     [(x * cosd(6) + y * sind(6), -x * sind(6) + y * cosd(6)) for (x, y) in zip(P[:, 1], P[:, 2])]
 end
 function inside_outline(p)   # ray casting
@@ -245,11 +246,12 @@ save(plot(p3; size = (1100, 640)), "mesh_3d.png")
 
 # ---- CST: a coarse NACA 2412 (31 points) refitted and resampled
 coarse = write_airfoil_csv(joinpath(WORK, "naca2412_coarse.csv"), naca4("2412"; n = 15)...)
-x, y, wl, wu = increase_resolution_airfoil(coarse, 300)
+fit = CSTDesign(AirfoilPoints(read_airfoil(coarse)...), 6, 4; dz = 0)   # 6 upper, 4 lower weights
+x, y, _ = selig(CSTDesign(fit, 300).ap)
 x0, y0 = read_airfoil(coarse)
 pc = plot(naca4("2412"; n = 200)...; color = MESH, lw = 3, label = "exact NACA 2412", aspect_ratio = :equal,
           xlabel = "x/c", ylabel = "y/c", legend = :topright, size = (1100, 380), ylims = (-0.1, 0.16),
-          left_margin = 4Plots.mm, bottom_margin = 5Plots.mm, title = "increase_resolution_airfoil: CST fit of coarse data")
+          left_margin = 4Plots.mm, bottom_margin = 5Plots.mm, title = "CSTDesign: CST fit of coarse data")
 plot!(pc, x, y; color = "#257de0", lw = 1.5, label = "CST fit, 301 points")
 scatter!(pc, x0, y0; color = "#f47230", ms = 4, msw = 0, label = "input, 31 points")
 save(pc, "cst.png")

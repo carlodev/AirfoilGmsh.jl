@@ -34,24 +34,17 @@ TETRA
 
 ## Coordinate files
 
-```@docs
-read_airfoil
-write_airfoil_csv
-dat_to_csv
-from_url_to_csv
-naca4
-```
+These functions come from [AirfoilTools](https://github.com/carlodev/AirfoilTools.jl), re-exported, and are
+documented there. See [Airfoil coordinates](airfoils.md).
 
-## Airfoil features
-
-```@docs
-AirfoilParams
-AirfoilPoints
-get_airfoil_features
-get_coordinates
-is_sharp
-get_airfoil_name
-```
+| Function | What it does |
+|:---------|:-------------|
+| `read_airfoil(filename) -> (x, y)` | the points of a CSV file |
+| `write_airfoil_csv(filename, x, y)`, `write_airfoil_csv(filename, ap)` | the CSV file that `create_geofile` reads |
+| `dat_to_csv(datfile, [csvfile])` | a Selig or Lednicer `.dat` file to CSV |
+| `from_url_to_csv(url, [output])` | the same, for a `.dat` file on the web |
+| `naca4(code; n = 100) -> (x, y)` | a NACA 4-digit airfoil, `2n + 1` points in Selig order |
+| `cst_fit(x, y, n; dz = 0, N1 = 0.5, N2 = 1) -> w` | the `n` CST weights of one surface, fitted by least squares |
 
 ## Boundary layer from the Reynolds number
 
@@ -61,15 +54,14 @@ bl_height
 boundary_layer_characteristics
 ```
 
-## CST airfoils
+## Deprecated
+
+The CST helpers of 0.2. CST airfoils are AirfoilTools' `CSTDesign` now.
 
 ```@docs
 CST_airfoil
 cst2csv
-cst_fit
 increase_resolution_airfoil
-get_airfoil_coordinates
-get_airfoil_coordinates_
 ```
 
 The functions that are not exported are documented in [Internals](internals.md).

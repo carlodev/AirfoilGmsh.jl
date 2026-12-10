@@ -22,10 +22,10 @@ atan(min(|X_inlet|, Y_limits) / max(|X_inlet|, Y_limits)): 45° for a square, 34
 """
 function write_structured!(g::GeoFile, m::MeshSetup)
     a = m.airfoil
-    P = get_coordinates(a)
+    P = a.P
     sharp = is_sharp(a)
-    te1, te2 = a.points.trailing_edge[1], a.points.trailing_edge[end]   # te2 == te1 for a sharp trailing edge
-    le1, le2 = a.points.leading_edge
+    te1, te2 = a.te[1], a.te[end]   # te2 == te1 for a sharp trailing edge
+    le1, le2 = a.le_spline
     af = write_airfoil!(g, a)
 
     section(g, "Blocks")
@@ -131,9 +131,9 @@ function check_structured_far_field(m::MeshSetup)
     x_in < -ro || throw(ArgumentError("Structured mesh: the inlet x = $x_in must be ahead of the refinement arc around the leading edge " *
                                       "(radius Refinement_offset = H_levels = $ro): move inlet_corner upstream"))
     # heights of the band edge as the .geo writes them (the arc, and the wake line at x = chord and x = L)
-    P = get_coordinates(a)
+    P = a.P
     y_at(i, s) = s / info.chord * (-P[i, 1] * sind(info.AoA) + P[i, 2] * cosd(info.AoA))
-    te1, te2 = a.points.trailing_edge[1], a.points.trailing_edge[end]
+    te1, te2 = a.te[1], a.te[end]
     ys = [ro * cosd(info.AoA), -ro * cosd(info.AoA), y_at(te1, info.chord) + ro, y_at(te1, info.L) + ro,
           y_at(te2, info.chord) - ro, y_at(te2, info.L) - ro]
     maximum(abs, ys) < y_lim ||
@@ -171,12 +171,12 @@ Negative when the band edge cuts through the airfoil. `create_geofile` requires 
 `$(MIN_BAND_CLEARANCE) H`. A thin or strongly cambered airfoil needs a band thicker than its height above the chord
 line.
 """
-function band_clearance(a::AirfoilParams, AoA::Real, H::Real)
-    P = get_coordinates(a)
+function band_clearance(a::MeshAirfoil, AoA::Real, H::Real)
+    P = a.P
     s, c = sind(AoA), cosd(AoA)
     p(i) = (P[i, 1] * c + P[i, 2] * s, -P[i, 1] * s + P[i, 2] * c)   # the point i turned by AoA, as in the .geo
-    te1, te2 = a.points.trailing_edge[1], a.points.trailing_edge[end]
-    le1, le2 = a.points.leading_edge
+    te1, te2 = a.te[1], a.te[end]
+    le1, le2 = a.le_spline
     # signed distance of q from the line through A and B, positive on its left
     left(q, A, B) = ((B[1] - A[1]) * (q[2] - A[2]) - (B[2] - A[2]) * (q[1] - A[1])) / hypot(B[1] - A[1], B[2] - A[2])
     top = minimum(left(p(i), (a.chord * c, p(te1)[2] + H), (H * s, H * c)) for i in te1:le1)

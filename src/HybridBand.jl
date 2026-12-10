@@ -124,10 +124,10 @@ point with the smallest x, where the leading-edge spline is split), arclength an
 both halves of the leading-edge spline, the length of the upper and lower splines, and the largest
 concave curvature (an offset further than its radius would fold).
 """
-function band_geometry(Airfoil::AirfoilParams)
-    P = get_coordinates(Airfoil)
-    num = Airfoil.points.num
-    te, le = Airfoil.points.trailing_edge, Airfoil.points.leading_edge
+function band_geometry(Airfoil::MeshAirfoil)
+    P = Airfoil.P
+    num = Airfoil.num
+    te, le = Airfoil.te, Airfoil.le_spline
     bottom_idx = is_sharp(Airfoil) ? [collect(le[2]:num); te[1]] : collect(le[2]:te[2])
     nose = le[1] - 1 + argmin(P[le[1]:le[2], 1])
     area = sum(P[i, 1] * P[mod1(i + 1, num), 2] - P[mod1(i + 1, num), 1] * P[i, 2] for i in 1:num) / 2
@@ -254,9 +254,9 @@ function band_plan(m::MeshSetup, geom; fuse = nothing)
     # with quads every curve of the unstructured surface needs an even number of edges (full-quad), the
     # strip cap included, so N_refinement is raised to an odd count there, as the airfoil node counts are
     N_ref = quad ? 2 * fld(round(Int, bl.N_levels), 2) + 1 : round(Int, bl.N_levels)
-    P = get_coordinates(a)
-    num = a.points.num
-    te, le = a.points.trailing_edge, a.points.leading_edge
+    P = a.P
+    num = a.num
+    te, le = a.te, a.le_spline
     sharp = is_sharp(a)
     te_last = te[end]
     α = deg2rad(info.AoA)
@@ -415,9 +415,9 @@ without a hole.
 """
 function write_band!(g::GeoFile, m::MeshSetup, geom, p, af, far_loop::Vector; fuse = nothing)
     a = m.airfoil
-    P = get_coordinates(a)
-    num = a.points.num
-    te, le = a.points.trailing_edge, a.points.leading_edge
+    P = a.P
+    num = a.num
+    te, le = a.te, a.le_spline
     sharp = is_sharp(a)
     te_last = te[end]
     nose = geom.nose

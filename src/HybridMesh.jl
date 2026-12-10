@@ -46,8 +46,8 @@ changing them in the GUI moves the geometry but does not update the counts.
 function write_hybrid!(g::GeoFile, m::MeshSetup)
     info, s, a = m.info, m.sizes, m.airfoil
     chord = info.chord
-    P = get_coordinates(a)
-    te = a.points.trailing_edge
+    P = a.P
+    te = a.te
     af = write_airfoil!(g, a)
 
     # The trailing edge (the middle of a blunt base), where the wake box and strip start, and the most upstream
@@ -57,7 +57,7 @@ function write_hybrid!(g::GeoFile, m::MeshSetup)
     variable(g, "y_TE", rot_y(x_te, y_te))
     xr(i) = P[i, 1] * cosd(info.AoA) + P[i, 2] * sind(info.AoA)
     yr(i) = -P[i, 1] * sind(info.AoA) + P[i, 2] * cosd(info.AoA)
-    nose = argmin(xr, 1:a.points.num)
+    nose = argmin(xr, 1:a.num)
     le_xy = (xr(nose), yr(nose))
     if m.box
         variable(g, "x_LE", rot_x(P[nose, 1], P[nose, 2]))
@@ -172,8 +172,8 @@ function write_leading_edge!(g::GeoFile, m::MeshSetup, af)
         return
     end
     a = m.airfoil
-    P = get_coordinates(a)
-    te, le = a.points.trailing_edge, a.points.leading_edge
+    P = a.P
+    te, le = a.te, a.le_spline
     polyline(idx) = sum(hypot(P[idx[k+1], 1] - P[idx[k], 1], P[idx[k+1], 2] - P[idx[k], 2]) for k in 1:length(idx)-1)
     comment(g, "Leading edge: sized by curvature (Curv_turn_deg degrees per element at most), blending into the airfoil spacing")
     emit(g, """
@@ -200,7 +200,7 @@ function write_bl_field!(g::GeoFile, m::MeshSetup, af, curves)
     comment(g, "Boundary layer: N_refinement - 1 layers growing by P_refinement over Refinement_offset")
     variable(g, "BL_h0", "(P_refinement == 1) ? Refinement_offset/(N_refinement - 1) : " *
                          "Refinement_offset*(P_refinement - 1)/(P_refinement^(N_refinement - 1) - 1)")
-    fans = m.quad && af.te !== nothing ? () : ("FanPointsList" => "{$(join(m.airfoil.points.trailing_edge, ", "))}",)
+    fans = m.quad && af.te !== nothing ? () : ("FanPointsList" => "{$(join(m.airfoil.te, ", "))}",)
     k = field!(g, "BoundaryLayer", "CurvesList" => "{$(join(curves, ", "))}", "Size" => "BL_h0", "Ratio" => "P_refinement",
                "Thickness" => "Refinement_offset", "SizeFar" => "Size_farfield*chord", "Quads" => 0, fans...)
     emit(g, "BoundaryLayer Field = $k;\n")

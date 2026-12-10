@@ -8,9 +8,7 @@ copy_airfoil(name, dir) = cp(joinpath(DATA, "$name.csv"), joinpath(dir, "$name.c
 
 @testset "AirfoilGmsh.jl" begin
     @testset "Options" include("test_options.jl")
-    @testset "Airfoil files" include("test_airfoil_io.jl")
-    @testset "Airfoil features" include("test_airfoil.jl")
-    @testset "CST" include("test_cst.jl")
+    @testset "Airfoil" include("test_airfoil.jl")
     @testset "Boundary-layer sizing" include("test_boundary_layer.jl")
     @testset ".geo writer" include("test_geowriter.jl")
     @testset "Option checks" include("test_checks.jl")

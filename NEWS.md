@@ -1,5 +1,43 @@
 # Release notes
 
+## v0.3.0 (unreleased)
+
+AirfoilGmsh is now meshing only, built on [AirfoilTools](https://github.com/carlodev/AirfoilTools.jl). AirfoilTools
+reads and writes the coordinates, finds the trailing and leading edge, and holds the CST airfoils.
+
+### Changed
+
+- **The airfoil is read by AirfoilTools** (`AirfoilPoints`).
+  - The trailing edge is found from the geometry, with tolerances, instead of from the points at exactly x = chord.
+    A blunt trailing edge is two end points across the chord. A closing point within 0.5 % of the chord is dropped,
+    as before.
+  - The exact check that the file starts or ends at x = chord is gone. Instead, the chord of the points (leading
+    edge to trailing edge) must match `DomainInfo(chord = ...)` within 1 %.
+  - For the airfoils that 0.2 read, the `.geo` files are byte-identical: the same points, in the same order.
+- `read_airfoil`, `write_airfoil_csv`, `dat_to_csv`, `from_url_to_csv`, `naca4` and `cst_fit` are AirfoilTools'
+  functions, re-exported, so scripts that use them keep working. `write_airfoil_csv(filename, ap)` also writes an
+  `AirfoilPoints`.
+- Dependencies: AirfoilTools and Gmsh (HDF5 stays a weak dependency). Downloads and LinearAlgebra are gone.
+- Julia 1.12 or later.
+
+### Breaking changes
+
+- Removed `AirfoilParams`, `AirfoilPoints` (AirfoilGmsh's own), `get_airfoil_features`, `get_coordinates`,
+  `is_sharp` and `get_airfoil_name`. Use AirfoilTools: `ap = AirfoilPoints(read_airfoil(file)...)`, then
+  `is_sharp(ap)`, `trailing_edge(ap)`, `selig(ap)`, `chord(ap)`. The mesh uses an internal `MeshAirfoil`.
+- Removed `get_airfoil_coordinates` and `get_airfoil_coordinates_`. Use `AirfoilPoints(read_airfoil(file)...)`:
+  its fields `xu`, `yu`, `xl`, `yl` are the two surfaces, from the leading edge.
+
+### Deprecated
+
+- `CST_airfoil`, `cst2csv` and `increase_resolution_airfoil` are now thin wrappers on AirfoilTools' `CSTDesign`
+  (which takes the upper weights first), and will be removed:
+  - `CST_airfoil(wl, wu, dz, N)` → `selig(CSTDesign(wu, wl, N; dz).ap)[1:2]`;
+  - `cst2csv(wl, wu, dz, N; airfoil_name)` → `write_airfoil_csv("$(airfoil_name)_CST.csv", CSTDesign(wu, wl, N; dz).ap)`;
+  - `increase_resolution_airfoil(file, N; n_upper, n_lower)` →
+    `CSTDesign(CSTDesign(AirfoilPoints(read_airfoil(file)...), n_upper, n_lower; dz = 0), N)`. The fit is now done
+    in the design frame of the airfoil (unit chord), so its weights differ slightly from those of 0.2.
+
 ## v0.2.0
 
 A rewrite of the package. The `.geo` writer, the meshes and the API are new; the old keyword interface of

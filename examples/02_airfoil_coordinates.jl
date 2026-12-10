@@ -4,16 +4,16 @@
 #   julia --project=examples examples/02_airfoil_coordinates.jl
 
 using AirfoilGmsh
+using AirfoilTools   # AirfoilPoints, CSTDesign, selig: the airfoil geometry
 using Plots
 
 out = mkpath(joinpath(@__DIR__, "output"))
 data = joinpath(pkgdir(AirfoilGmsh), "data")   # a few airfoils come with the package
 
-# 1. A CSV file: columns x, y (and z), any separator, with or without a header. AirfoilParams finds the trailing edge
-#    (sharp: one point at x = chord; blunt: two) and the points at x = 0.07 chords that bound the leading-edge spline.
+# 1. A CSV file: columns x, y (and z), any separator, with or without a header. AirfoilTools finds the trailing edge
+#    (sharp, or blunt: the two corners of a base) and the leading edge, where the two surfaces meet.
 for name in ("sd7003s", "E387", "NACA6422")
-    a = AirfoilParams(joinpath(data, "$name.csv"))
-    println(rpad(name, 9), a.points.num, " points, ", is_sharp(a) ? "sharp" : "blunt", " trailing edge")
+    println(rpad(name, 9), AirfoilPoints(read_airfoil(joinpath(data, "$name.csv"))...))
 end
 
 # 2. A .dat file from the UIUC airfoil database or airfoiltools.com, Selig or Lednicer format, downloaded and
@@ -32,17 +32,21 @@ write_airfoil_csv(joinpath(out, "naca4412.csv"), x, y)
 #    thickness: a base thicker than 0.5 % of the chord is meshed as a blunt trailing edge.
 wu = [0.17, 0.20, 0.22, 0.18, 0.20, 0.15]   # upper surface
 wl = [-0.17, -0.10, -0.12, -0.05]           # lower surface
-xc, yc = cd(() -> cst2csv(wl, wu, 0.004, 200; airfoil_name = "design"), out)   # -> output/design_CST.csv
-println("CST design: ", is_sharp(AirfoilParams(joinpath(out, "design_CST.csv"))) ? "sharp" : "blunt", " trailing edge")
+design = CSTDesign(wu, wl, 200; dz = 0.004)
+write_airfoil_csv(joinpath(out, "design_CST.csv"), design.ap)
+xc, yc, _ = selig(design.ap)
+println("CST design: ", design.ap)
 
-# 5. Coarse or noisy data gives a poor spline in the mesh. increase_resolution_airfoil fits CST weights to it (a
-#    linear least-squares fit, exact and instant) and resamples the fitted airfoil: here 31 points become 301.
+# 5. Coarse or noisy data gives a poor spline in the mesh. CSTDesign(ap, nu, nl) fits CST weights to it (a linear
+#    least-squares fit, exact and instant), and CSTDesign(fit, N) resamples the fitted airfoil: 31 points become 301.
 coarse = write_airfoil_csv(joinpath(out, "naca2412_coarse.csv"), naca4("2412"; n = 15)...)
-xf, yf, wl_fit, wu_fit = increase_resolution_airfoil(coarse, 300; write_cst = true)   # -> naca2412_coarse_CST.csv
-xu, xl, yu, yl = get_airfoil_coordinates(write_airfoil_csv(joinpath(out, "exact.csv"), naca4("2412"; n = 80)...))
-_, yfit = CST_airfoil(wl_fit, wu_fit, 0.0, xl, xu)
+fit = CSTDesign(AirfoilPoints(read_airfoil(coarse)...), 6, 4; dz = 0)   # 6 upper, 4 lower weights
+write_airfoil_csv(joinpath(out, "naca2412_coarse_CST.csv"), CSTDesign(fit, 300).ap)
+xf, yf, _ = selig(CSTDesign(fit, 300).ap)
+exact = AirfoilPoints(naca4("2412"; n = 80)...)
+at_exact = CSTDesign(fit.wu, fit.wl, exact.xu, exact.xl).ap               # the fit at the exact stations
 println("CST fit of 31 points: largest deviation from the exact NACA 2412 ",
-        round(100maximum(abs.(yfit .- [yu; yl])), digits = 2), " % of the chord")
+        round(100maximum(abs.([at_exact.yu - exact.yu; at_exact.yl - exact.yl])), digits = 2), " % of the chord")
 
 plot(xc, yc; aspect_ratio = :equal, label = "CST design (blunt)", xlabel = "x/c", ylabel = "y/c")
 plot!(xf, yf; label = "CST fit of a coarse NACA 2412")

@@ -87,23 +87,28 @@ The full scripts are in [`examples/`](examples), and the images below are made b
 
 `create_geofile` reads a CSV file of x, y (and z) columns, with or without a header and with any separator. The
 points must run in Selig order, from the trailing edge over the upper surface to the leading edge and back along the
-lower surface; a clockwise file is reversed automatically. The trailing edge is found automatically: one point at
-x = chord makes it sharp, two make it blunt. A closed outline, whose last point repeats the first, is fine too.
+lower surface; a clockwise file is reversed automatically. The coordinates are read by
+[AirfoilTools](https://github.com/carlodev/AirfoilTools.jl), which finds the trailing edge (sharp, or blunt: the two
+corners of a base) and the leading edge. A closed outline, whose last point repeats the first, is fine too.
+AirfoilGmsh re-exports the coordinate functions of AirfoilTools:
 
 ```julia
 from_url_to_csv("https://m-selig.ae.illinois.edu/ads/coord/e387.dat")                 # -> "e387.csv"
 from_url_to_csv("http://airfoiltools.com/airfoil/lednicerdatfile?airfoil=naca2412-il")  # Lednicer format too
 dat_to_csv("my_airfoil.dat")                                                          # a local .dat file
 write_airfoil_csv("naca4412.csv", naca4("4412"; n = 100)...)                          # NACA 4-digit, 201 points
-cst2csv([-0.17, -0.10, -0.12, -0.05], [0.17, 0.20, 0.22, 0.18, 0.20, 0.15], 0.004, 200;
-        airfoil_name = "design")                                                      # CST weights -> design_CST.csv
 ```
 
-Coarse or noisy data makes a poor spline. `increase_resolution_airfoil` fits CST weights to the data and
-resamples the fitted airfoil. The fit is linear in the weights, so it is solved exactly by least squares:
+CST airfoils are AirfoilTools' `CSTDesign` (the upper weights first). Coarse or noisy data makes a poor spline:
+`CSTDesign(ap, nu, nl)` fits CST weights to the data, and `CSTDesign(d, N)` resamples the fitted airfoil. The fit is
+linear in the weights, so it is solved exactly by least squares:
 
 ```julia
-x, y, wl, wu = increase_resolution_airfoil("coarse.csv", 300; n_lower = 4, n_upper = 6, write_cst = true)
+using AirfoilTools
+d = CSTDesign([0.17, 0.20, 0.22, 0.18, 0.20, 0.15], [-0.17, -0.10, -0.12, -0.05], 200; dz = 0.002)
+write_airfoil_csv("design_CST.csv", d.ap)                                    # CST weights, blunt trailing edge
+fit = CSTDesign(AirfoilPoints(read_airfoil("coarse.csv")...), 6, 4; dz = 0)  # 6 upper, 4 lower weights
+write_airfoil_csv("coarse_CST.csv", CSTDesign(fit, 300).ap)                  # 301 points
 ```
 
 ![CST fit of a coarse NACA 2412](docs/src/assets/cst.png)
@@ -394,6 +399,12 @@ It also meshes structured and hybrid cases in 2D and 3D and loads every mesh in 
 - that every boundary vertex is in exactly one group, through the Dirichlet DOF counts;
 - periodicity in z.
 
+## Upgrading from 0.2
+
+Version 0.3 builds on AirfoilTools, which now reads the coordinates and finds the trailing and leading edge.
+`AirfoilParams` and the other airfoil-feature functions are gone, and the CST helpers are deprecated in favour of
+AirfoilTools' `CSTDesign`. See [NEWS.md](NEWS.md).
+
 ## Upgrading from 0.1
 
 Version 0.2 is a rewrite. See [NEWS.md](NEWS.md) for the full list of changes. The main ones are:
@@ -406,8 +417,8 @@ Version 0.2 is a rewrite. See [NEWS.md](NEWS.md) for the full list of changes. T
 
 ## Acknowledgments
 
-The CST implementation is inspired by P. S. Palar, *Airfoil generation using CST parameterization method*, MATLAB
-Central File Exchange (2023). Airfoil coordinates in `data/` come from the
+The CST implementation of version 0.2 (now in AirfoilTools) was inspired by P. S. Palar, *Airfoil generation using
+CST parameterization method*, MATLAB Central File Exchange (2023). Airfoil coordinates in `data/` come from the
 [UIUC Airfoil Coordinates Database](https://m-selig.ae.illinois.edu/ads/coord_database.html).
 
 ## License

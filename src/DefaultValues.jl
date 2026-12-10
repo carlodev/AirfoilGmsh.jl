@@ -67,7 +67,8 @@ end
 
 The domain and the kind of mesh.
 - `AoA`: angle of attack in degrees. The airfoil is rotated, the free stream is along +x.
-- `chord`: the chord of the airfoil in the CSV file (its trailing edge is at x = `chord`)
+- `chord`: the chord of the airfoil in the CSV file (its leading edge at the origin, its trailing edge at x = `chord`);
+  the chord of the points must match it within 1 %
 - `C`: radius of the curved inlet, and the limits y = ±C; `L`: the outlet x = L
 - `Hz`: span in chords, `dimension`: 2 or 3 (3D meshes are extruded over the span and periodic in z)
 - `elements`: `QUAD()` or `TRI()` in 2D, `HEX()` or `TETRA()` in 3D (or `:quad`, `:tri`, `:hex`, `:tetra`)

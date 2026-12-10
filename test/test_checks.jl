@@ -47,7 +47,8 @@ mktempdir() do dir
         # band_clearance scales with the chord
         x, y = naca4("4412")
         naca2 = write_airfoil_csv(joinpath(dir, "naca4412x2.csv"), 2 .* x, 2 .* y)
-        @test AirfoilGmsh.band_clearance(AirfoilParams(naca2, 2.0), 6.0, 0.4) ≈ 2 * AirfoilGmsh.band_clearance(AirfoilParams(naca), 6.0, 0.2)
+        @test AirfoilGmsh.band_clearance(AirfoilGmsh.MeshAirfoil(naca2, 2.0), 6.0, 0.4) ≈
+              2 * AirfoilGmsh.band_clearance(AirfoilGmsh.MeshAirfoil(naca, 1.0), 6.0, 0.2)
         # nothing is written when the options are wrong
         @test !isfile(geo2)
     end

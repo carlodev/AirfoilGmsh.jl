@@ -4,7 +4,8 @@
 
 using Gridap, GridapGmsh
 using Gridap.Geometry: get_grid_topology, get_isboundary_face
-using AirfoilGmsh: gmsh, with_gmsh, read_coordinates
+using AirfoilGmsh: gmsh, with_gmsh, MeshAirfoil
+using AirfoilTools: CSTDesign
 
 const BOUNDARY = ["airfoil", "inlet", "outlet", "limits"]
 
@@ -20,7 +21,7 @@ const SIZES_UPSTREAM = HybridSizes(farfield = 1.0, wake = 0.1, wake_width = 0.2,
 
 "Area and perimeter of the airfoil polygon (its spline differs by O(h²))."
 function airfoil_polygon(csv, chord = 1.0)
-    P = get_coordinates(AirfoilParams(csv, chord))
+    P = MeshAirfoil(csv, chord).P
     n = size(P, 1)
     area = abs(sum(P[i, 1] * P[mod1(i + 1, n), 2] - P[mod1(i + 1, n), 1] * P[i, 2] for i in 1:n)) / 2
     perimeter = sum(hypot(P[mod1(i + 1, n), 1] - P[i, 1], P[mod1(i + 1, n), 2] - P[i, 2]) for i in 1:n)
@@ -183,9 +184,8 @@ mktempdir() do dir
         csv = write_airfoil_csv(joinpath(dir, "naca2412.csv"), naca4("2412"; n = 60)...)
         _, geo = create_geofile(csv, DIVS, DomainInfo(dimension = 2, AoA = 3.0), BL_STRUCTURED)
         @test haskey(element_counts(create_msh(geo)), "Quadrilateral")
-        cd(dir) do
-            cst2csv([-0.17, -0.10, -0.12, -0.05], [0.17, 0.20, 0.22, 0.18, 0.20, 0.15], 0.004, 200; airfoil_name = "blunt")
-        end
+        write_airfoil_csv(joinpath(dir, "blunt_CST.csv"),
+                          CSTDesign([0.17, 0.20, 0.22, 0.18, 0.20, 0.15], [-0.17, -0.10, -0.12, -0.05], 200; dz = 0.004).ap)
         _, geo = create_geofile(joinpath(dir, "blunt_CST.csv"), DIVS,
                                 DomainInfo(dimension = 2, elements = :quad, hybrid = true, bl_mesh = :structured), BL_HYBRID, SIZES)
         @test collect(keys(element_counts(create_msh(geo)))) == ["Quadrilateral"]

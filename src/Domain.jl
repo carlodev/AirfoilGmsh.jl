@@ -3,11 +3,12 @@
 """
     MeshSetup(filename, divs, info, bl, sizes)
 
-The options of one mesh, checked, with the airfoil read from `filename` and the choices that follow from them.
+The options of one mesh, checked, with the airfoil read from `filename` (a [`MeshAirfoil`](@ref AirfoilGmsh.MeshAirfoil))
+and the choices that follow from them.
 `sizes` is `nothing` for the structured mesh and a `HybridSizes` for the hybrid one.
 """
 struct MeshSetup
-    airfoil::AirfoilParams
+    airfoil::MeshAirfoil
     info::DomainInfo
     divs::DomainMeshDivisions
     bl::BoundaryLayer
@@ -24,7 +25,7 @@ function MeshSetup(filename::String, divs::DomainMeshDivisions, info::DomainInfo
                    sizes::Union{Nothing,HybridSizes})
     hybrid = sizes !== nothing
     check_options(info, bl, sizes)
-    airfoil = AirfoilParams(filename, info.chord, Int64[], Int64[])
+    airfoil = MeshAirfoil(filename, info.chord)
     m = MeshSetup(airfoil, info, divs, bl, sizes, hybrid, info.elements isa Union{QUAD,HEX}, info.inlet_shape == :curved,
                   hybrid && info.bl_mesh == :structured, hybrid && info.upstream_mesh == :structured,
                   hybrid && sizes.upstream_length > 0)
@@ -106,9 +107,9 @@ rot_x(x, y) = "($(fmt(x)))*Cos(AoA) + ($(fmt(y)))*Sin(AoA)"
 rot_y(x, y) = "-($(fmt(x)))*Sin(AoA) + ($(fmt(y)))*Cos(AoA)"
 
 "The airfoil points of the lower spline, from the lower end of the leading-edge spline to the trailing edge."
-function bottom_points(a::AirfoilParams)
-    te, le = a.points.trailing_edge, a.points.leading_edge
-    return is_sharp(a) ? [collect(le[2]:a.points.num); te[1]] : collect(le[2]:te[2])
+function bottom_points(a::MeshAirfoil)
+    te, le = a.te, a.le_spline
+    return is_sharp(a) ? [collect(le[2]:a.num); te[1]] : collect(le[2]:te[2])
 end
 
 """
@@ -186,18 +187,19 @@ end
 """
     write_airfoil!(g, a) -> (; top, le, bottom, te)
 
-The airfoil: its points (tags 1 to N, in the order of the CSV file) rotated by AoA, and its curves. `top` is the
+The airfoil: its points (tags 1 to N, in Selig order, see [`MeshAirfoil`](@ref AirfoilGmsh.MeshAirfoil)) rotated by AoA,
+and its curves. `top` is the
 upper surface, from the trailing edge to x = 0.07; `le` the leading-edge spline (x < 0.07), down to the lower
 surface; `bottom` the lower surface back to the trailing edge; `te` the base of a blunt trailing edge (`nothing`
 when it is sharp).
 """
-function write_airfoil!(g::GeoFile, a::AirfoilParams)
+function write_airfoil!(g::GeoFile, a::MeshAirfoil)
     section(g, "Airfoil")
-    P = get_coordinates(a)
-    for i in 1:a.points.num
+    P = a.P
+    for i in 1:a.num
         point!(g, rot_x(P[i, 1], P[i, 2]), rot_y(P[i, 1], P[i, 2]))
     end
-    te, le = a.points.trailing_edge, a.points.leading_edge
+    te, le = a.te, a.le_spline
     top = spline!(g, collect(te[1]:le[1]))
     lec = spline!(g, collect(le[1]:le[2]))
     bottom = spline!(g, bottom_points(a))

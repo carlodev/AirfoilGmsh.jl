@@ -2,7 +2,7 @@
     create_geofile(filename, [domain_mesh_divisions], [domain_info], [boundary_layer], [sizes::HybridSizes]) -> (io, geo)
 
 Write the Gmsh `.geo` file of a mesh around the airfoil in the CSV file `filename` (columns x, y, z, in Selig order,
-from the trailing edge over the upper surface; [`from_url_to_csv`](@ref) writes one). The `.geo` is written next to it,
+from the trailing edge over the upper surface; `from_url_to_csv` writes one). The `.geo` is written next to it,
 named `<airfoil>_<dim>D.geo`, or `<airfoil>_<dim>D_hybrid.geo` for a hybrid mesh. It returns the closed stream it
 was written with and its name. The options default to the values in `DefaultValues.jl`.
 

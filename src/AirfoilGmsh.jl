@@ -3,8 +3,9 @@
 
 Gmsh meshes around airfoils, ready for finite-element and finite-volume solvers (Gridap in particular).
 
-From the coordinates of an airfoil (a CSV file, a Selig/Lednicer `.dat` file, a NACA 4-digit code or CST weights),
-[`create_geofile`](@ref) writes a parametric Gmsh `.geo` file:
+From the coordinates of an airfoil (a CSV file, a Selig/Lednicer `.dat` file, a NACA 4-digit code or CST weights, read
+with [AirfoilTools](https://github.com/carlodev/AirfoilTools.jl)), [`create_geofile`](@ref) writes a parametric Gmsh
+`.geo` file:
 - a structured C-mesh of transfinite blocks, or
 - a hybrid mesh: a boundary layer (a Gmsh field, or a structured band that keeps the mesh all-quad) inside an
   unstructured far field refined around the wake and, optionally, upstream of the leading edge,
@@ -15,8 +16,7 @@ the physical groups `airfoil`, `inlet`, `outlet`, `limits` (and `zm`, `zp` in 3D
 """
 module AirfoilGmsh
 
-using Downloads
-using LinearAlgebra
+using AirfoilTools: AirfoilTools, AirfoilPoints, CSTDesign, airfoil_name, cst_basis, selig
 using Gmsh: gmsh
 
 # Options of create_geofile
@@ -24,11 +24,11 @@ export ElementShape, QUAD, TRI, HEX, TETRA
 export DomainDivision, DomainMeshDivisions, DomainInfo, BoundaryLayer, HybridSizes
 include("DefaultValues.jl")
 
-# Airfoil coordinates: files, the web, NACA 4-digit
-export read_airfoil, write_airfoil_csv, dat_to_csv, from_url_to_csv, naca4
-include("AirfoilIO.jl")
-export AirfoilPoints, AirfoilParams, get_airfoil_features, get_coordinates, is_sharp, get_airfoil_name
-include("AirfoilUtils.jl")
+# Airfoil coordinates, from AirfoilTools: files, the web, NACA 4-digit, the CST fit
+using AirfoilTools: read_airfoil, write_airfoil_csv, dat_to_csv, from_url_to_csv, naca4, cst_fit
+export read_airfoil, write_airfoil_csv, dat_to_csv, from_url_to_csv, naca4, cst_fit
+# The airfoil of a mesh, built from AirfoilTools' points (internal)
+include("MeshAirfoil.jl")
 
 # Meshes: the .geo writer, what every mesh shares, the structured and the hybrid mesh, their boundaries
 include("GeoWriter.jl")
@@ -52,9 +52,8 @@ include("Export.jl")
 export boundary_layer_characteristics, bl_height, first_cell_height
 include("BLanalysis.jl")
 
-# CST (class-shape transformation) airfoils
-export CST_airfoil, cst2csv, cst_fit, increase_resolution_airfoil
-export get_airfoil_coordinates, get_airfoil_coordinates_
-include("CST.jl")
+# The CST helpers of 0.2, deprecated: AirfoilTools.CSTDesign replaces them
+export CST_airfoil, cst2csv, increase_resolution_airfoil
+include("Deprecated.jl")
 
 end # module AirfoilGmsh
