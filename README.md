@@ -1,7 +1,8 @@
-# AirfoilGmsh.jl
-
 <p align="center">
-  <img src="docs/src/assets/logo.png" width="280" alt="AirfoilGmsh logo">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/logo-dark.svg">
+    <img src="docs/src/assets/logo.svg" width="520" alt="AirfoilGmsh.jl">
+  </picture>
 </p>
 
 <p align="center">

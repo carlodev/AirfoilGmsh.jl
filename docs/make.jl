@@ -9,7 +9,8 @@ makedocs(
     format = Documenter.HTML(
         prettyurls = get(ENV, "CI", "false") == "true",
         canonical = "https://carlodev.github.io/AirfoilGmsh.jl",
-        assets = String[],
+        assets = ["assets/favicon.ico"],
+        sidebar_sitename = false,   # the logo shows the name
     ),
     pages = [
         "Home" => "index.md",
