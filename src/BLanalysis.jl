@@ -1,107 +1,79 @@
+# Boundary-layer sizing from the Reynolds number: the first cell height, the growth ratio and the number of layers
 
 """
-    yt(yh::Float64, G::Float64, N::Int)
+    yt(h0, G, N)
 
-It computes the total height covered by boundary layer cells. yh is the height of the first cell, G the growth ratio and N the total number of levels.
+The total height of `N` cells, the first `h0` high, each `G` times higher than the one below:
+`h0 (1 - G^N) / (1 - G)`.
 """
-function yt(yh::Float64, G::Float64, N::Real)
-    yh * (1 - G^N) / (1 - G)
-
-end
+yt(h0::Real, G::Real, N::Real) = G == 1 ? h0 * N : h0 * (1 - G^N) / (1 - G)
 
 """
-    bl_height(Re::Real, L::Float64)
+    bl_height(Re, L)
 
-It provides an extimation of the total thickness of the boundary layer form physical characteristics.
-```Re<500.000  δ99 = 4.91 * L / (Re^0.5)´´´
-```Re>500.000  δ99 = 0.38 * L / (Re^0.2)´´´
+An estimate of the boundary-layer thickness δ99 of a flat plate of length `L` at the Reynolds number `Re`:
+- laminar, `Re < 5e5`: δ99 = 4.91 L / Re^0.5 (Blasius)
+- turbulent: δ99 = 0.38 L / Re^0.2
 """
-function bl_height(Re::Real, L::Float64)
-    if Re < 500e3
-        δ99 = 4.91 * L / (Re^0.5)
-
-    else
-        δ99 = 0.38 * L / (Re^0.2)
-
-    end
-    return δ99
-
-end
-
-
+bl_height(Re::Real, L::Real) = Re < 500e3 ? 4.91 * L / Re^0.5 : 0.38 * L / Re^0.2
 
 """
-    boundary_layer_characteristics(Re::Real, H::Real, h0::Real)
+    first_cell_height(Re, chord = 1.0)
 
-Determine the number N of division is the refinement region. h0 is the target for the height of the first layer.
-The growth ration G is set to be betweeen 1.1 and 1.21. It extimated the total height of the boundary layer and ensures that there are at least 25 cells.
-It starts with a guess of G = 1.21, validate the condition of having at least 25 layers in the boundary layer. Then find the total amount of layers to cover the refinement region.
-If conditions are not met, the G value is gradually reduced. If it cannot find a suitable G value, it reduce the guess of the first layer height.
+A first cell height at the wall for y⁺ ≈ 1 at the Reynolds number `Re` (based on the chord):
+`chord √74 Re^(-13/14)`.
 """
-function boundary_layer_characteristics(Re::Real, H::Real, h0::Real, chord::Float64)
-    δ99 = bl_height(Re, chord) #extimation of BL Height
-    flag_h = false
-    flag_δ = false
-    G = 1.21 #First guess G
-    N_levels = 0
-    while flag_h == false || flag_δ == false
-        flag_h = false
-        flag_δ = false
+first_cell_height(Re::Real, chord::Real = 1.0) = chord * sqrt(74) * Re^(-13 / 14)
 
+"""
+    boundary_layer_characteristics(Re, H, h0, chord) -> (H_levels, N_levels, G, h0)
 
+Cells for the band of thickness `H` at the wall: `N_levels` cells, the first `h0` high, growing by `G`, so that
+their total height `H_levels` is within 1 % of `H` and at least 25 of them fit in the boundary layer ([`bl_height`](@ref)
+`(Re, chord)`). `G` starts at 1.2 and is lowered by 0.01 down to 1.1, `N_levels` is searched from 30 to 150; when no `G`
+works, `h0` is lowered by 10 % at a time.
+
+`N_levels` counts cells: a [`BoundaryLayer`](@ref) needs `N_levels + 1` nodes, which `BoundaryLayer(Re, H)` sets.
+"""
+function boundary_layer_characteristics(Re::Real, H::Real, h0::Real, chord::Real)
+    H > 0 && h0 > 0 || throw(ArgumentError("the band thickness H and the first height h0 must be positive, got H = $H, h0 = $h0"))
+    δ99 = bl_height(Re, chord)
+    G = 1.21
+    for _ in 1:10_000
         if G > 1.1
-            G = G - 0.01
+            G = round(G - 0.01; digits = 2)
         else
-
-            @info "Can't find an appropriate growth ratio, reducing the inital height"
-            @info "h0 = $h0 m"
-
-            h0 = h0 - 0.1 * h0
+            @debug "no growth ratio fits, reducing the first height" h0
+            h0 -= 0.1 * h0
         end
-
-        if yt(h0, G, 25) < δ99
-            flag_δ = true
+        fits_δ = yt(h0, G, 25) < δ99
+        Ns = 30:150
+        N = Ns[argmin([abs(H - yt(h0, G, N)) for N in Ns])]
+        if fits_δ && isapprox(yt(h0, G, N), H; rtol = 0.01)
+            return yt(h0, G, N), N, G, h0
         end
-
-        res = Float64[]
-        Nx = Float64[]
-
-        for N = 30:1:150
-            push!(Nx, N)
-            h = yt(h0, G, N)
-            push!(res, H - h)
-        end
-
-        abs_res = abs.(res)
-        idx = findall(x -> x == minimum(abs_res), abs_res)
-
-        N_guess = Nx[idx][1]
-        H_guess = yt(h0, G, N_guess)
-
-        if isapprox(H_guess, H; rtol=0.01) && flag_δ == true
-            N_levels = N_guess
-            flag_h = true
-        end
-
     end
-    H_levels = yt(h0, G, N_levels)
-
-    return H_levels, N_levels, G, h0
-
+    throw(ArgumentError("no boundary-layer cells found for Re = $Re, H = $H: use a thicker band H or a smaller first height h0"))
 end
 
+"""
+    BoundaryLayer(H_levels, N_levels, G)
 
-function refinement_parameters(Reynolds::Real, h0::Real, chord::Real)
-    if Reynolds < 0 && h0 < 0 #If no reynolds or height specified
-        return 0.35, 100, 1.12, h0
-    else
-        H = 0.35 * chord
-        if h0 < 0
-            h0 = chord * sqrt(74) * Reynolds^(-13 / 14)
-            println("Extimated h0 = $h0 m")
-        end
-        H_levels, N_levels, G, h0 = boundary_layer_characteristics(Reynolds, H, h0, chord)
+The [`BoundaryLayer`](@ref) of thickness `H_levels` with `N_levels` nodes across it, growing by `G`.
+"""
+BoundaryLayer(H_levels::Real, N_levels::Integer, G::Real) = BoundaryLayer(H_levels = H_levels, N_levels = N_levels, G = G)
 
-        return H_levels, N_levels, G, h0
-    end
+"""
+    BoundaryLayer(Re, H; chord = 1.0, h0 = first_cell_height(Re, chord))
+
+The [`BoundaryLayer`](@ref) of thickness about `H` for the Reynolds number `Re`: the first cell is `h0` high (y⁺ ≈ 1 by
+default, see [`first_cell_height`](@ref)), with the growth ratio and the number of layers of
+[`boundary_layer_characteristics`](@ref).
+```julia
+bl = BoundaryLayer(2e5, 0.05)   # a 0.05-chord band for Re = 2e5
+```
+"""
+function BoundaryLayer(Re::Real, H::Real; chord::Real = 1.0, h0::Real = first_cell_height(Re, chord))
+    H_levels, N, G, h0 = boundary_layer_characteristics(Re, H, h0, chord)
+    return BoundaryLayer(H_levels = H_levels, N_levels = N + 1, G = G, Reynolds = round(Int, Re), h0 = h0)
 end

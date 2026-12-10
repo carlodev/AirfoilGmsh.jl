@@ -1,16 +1,19 @@
 using AirfoilGmsh
 using Test
 
-url_test = ["https://m-selig.ae.illinois.edu/ads/coord/c141a.dat", 
-"https://m-selig.ae.illinois.edu/ads/coord/e1098.dat",
-"https://m-selig.ae.illinois.edu/ads/coord/n0012.dat",
-"https://m-selig.ae.illinois.edu/ads/coord/n0009sm.dat"]
+const DATA = joinpath(@__DIR__, "..", "data")
+
+"Copy the airfoil `name` from data/ into `dir` (the .geo is written next to the CSV) and return its path."
+copy_airfoil(name, dir) = cp(joinpath(DATA, "$name.csv"), joinpath(dir, "$name.csv"); force = true)
 
 @testset "AirfoilGmsh.jl" begin
-    # Test reading from web
-    include("test_driver.jl")
-    for url in url_test
-        test_airfoil(url)
-    end
-
+    @testset "Options" include("test_options.jl")
+    @testset "Airfoil files" include("test_airfoil_io.jl")
+    @testset "Airfoil features" include("test_airfoil.jl")
+    @testset "CST" include("test_cst.jl")
+    @testset "Boundary-layer sizing" include("test_boundary_layer.jl")
+    @testset ".geo writer" include("test_geowriter.jl")
+    @testset "Option checks" include("test_checks.jl")
+    @testset "Meshes" include("test_meshes.jl")
+    @testset "Export" include("test_export.jl")
 end
