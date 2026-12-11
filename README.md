@@ -52,8 +52,8 @@ Pkg.add("AirfoilGmsh")
 ```
 
 To use the latest development version instead, add `Pkg.add(url = "https://github.com/carlodev/AirfoilGmsh.jl")`.
-AirfoilGmsh requires Julia 1.12 or later. Gmsh does not need to be installed. To open the `.geo` files in the Gmsh
-GUI, use [Gmsh](https://gmsh.info) itself, or `gmsh_jll`: `using gmsh_jll; run(`$(gmsh_jll.gmsh()) file.geo`)`.
+AirfoilGmsh requires Julia 1.12 or later. Gmsh does not need to be installed: the package meshes with the Gmsh 4.15
+library of Gmsh.jl. To open the `.geo` files in the Gmsh GUI, use [Gmsh](https://gmsh.info) itself, or `gmsh_jll`: `using gmsh_jll; run(`$(gmsh_jll.gmsh()) file.geo`)`.
 
 ## Quick start
 

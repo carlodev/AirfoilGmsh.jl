@@ -39,7 +39,8 @@ using Pkg
 Pkg.add("AirfoilGmsh")
 ```
 
-AirfoilGmsh requires Julia 1.12 or later.
+AirfoilGmsh requires Julia 1.12 or later. It meshes with the Gmsh 4.15 library of Gmsh.jl, so Gmsh does not need
+to be installed.
 
 ## Quick start
 

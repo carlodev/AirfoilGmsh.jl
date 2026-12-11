@@ -50,6 +50,9 @@ reads and writes the coordinates, finds the trailing and leading edge, and holds
   edge (`xu`, `yu`, `xl`, `yl`), built with `AirfoilPoints(read_airfoil(file)...)` or `AirfoilPoints(naca4("0012")...)`.
   It is the airfoil type of AirfoilTools, AirfoilGmsh and VMSAdjoint.
 - Dependencies: AirfoilTools and Gmsh (HDF5 stays a weak dependency). Downloads and LinearAlgebra are gone.
+- **Gmsh 4.15**: the Gmsh library that comes with Gmsh.jl (`gmsh_jll`) must be a 4.15 release, set in `[compat]`
+  through a weak dependency on `gmsh_jll` (no new dependency). Splitting the leading-edge spline fails on 4.13,
+  and keeping one minor version keeps the meshes the same from one installation to the next.
 - Julia 1.12 or later.
 
 ### Breaking changes
