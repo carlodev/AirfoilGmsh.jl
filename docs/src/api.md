@@ -37,8 +37,9 @@ TETRA
 These functions come from [AirfoilTools](https://github.com/carlodev/AirfoilTools.jl), re-exported, and are
 documented there. See [Airfoil coordinates](airfoils.md).
 
-| Function | What it does |
-|:---------|:-------------|
+| Name | What it is |
+|:-----|:-----------|
+| `AirfoilPoints(x, y)`, `AirfoilPoints(xu, yu, xl, yl)` | the airfoil type: the upper and the lower surface, from the leading edge |
 | `read_airfoil(filename) -> (x, y)` | the points of a CSV file |
 | `write_airfoil_csv(filename, x, y)`, `write_airfoil_csv(filename, ap)` | the CSV file that `create_geofile` reads |
 | `dat_to_csv(datfile, [csvfile])` | a Selig or Lednicer `.dat` file to CSV |

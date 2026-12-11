@@ -4,9 +4,9 @@
 write such a file from a `.dat` file, a URL, a NACA 4-digit code or CST weights.
 
 The coordinates are read and written by [AirfoilTools](https://github.com/carlodev/AirfoilTools.jl), which
-AirfoilGmsh builds on. AirfoilGmsh re-exports its functions `read_airfoil`, `write_airfoil_csv`,
-`dat_to_csv`, `from_url_to_csv`, `naca4` and `cst_fit`. The rest of AirfoilTools
-(`AirfoilPoints`, `CSTDesign`, ...) needs `using AirfoilTools`.
+AirfoilGmsh builds on. AirfoilGmsh re-exports its airfoil type `AirfoilPoints` and its functions `read_airfoil`,
+`write_airfoil_csv`, `dat_to_csv`, `from_url_to_csv`, `naca4` and `cst_fit`. The rest of AirfoilTools (`selig`,
+`is_sharp`, `CSTDesign`, ...) needs `using AirfoilTools`.
 
 ## The CSV file
 

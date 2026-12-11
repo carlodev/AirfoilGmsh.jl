@@ -90,7 +90,7 @@ points must run in Selig order, from the trailing edge over the upper surface to
 lower surface; a clockwise file is reversed automatically. The coordinates are read by
 [AirfoilTools](https://github.com/carlodev/AirfoilTools.jl), which finds the trailing edge (sharp, or blunt: the two
 corners of a base) and the leading edge. A closed outline, whose last point repeats the first, is fine too.
-AirfoilGmsh re-exports the coordinate functions of AirfoilTools:
+AirfoilGmsh re-exports the airfoil type `AirfoilPoints` and the coordinate functions of AirfoilTools:
 
 ```julia
 from_url_to_csv("https://m-selig.ae.illinois.edu/ads/coord/e387.dat")                 # -> "e387.csv"

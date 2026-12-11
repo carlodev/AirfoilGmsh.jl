@@ -24,11 +24,12 @@ export ElementShape, QUAD, TRI, HEX, TETRA
 export DomainDivision, DomainMeshDivisions, DomainInfo, BoundaryLayer, HybridSizes
 include("DefaultValues.jl")
 
-# Airfoil coordinates, from AirfoilTools: files, the web, NACA 4-digit, the CST fit
+# The airfoil, from AirfoilTools: its points (AirfoilPoints, the airfoil type of AirfoilTools, AirfoilGmsh and
+# VMSAdjoint), and its coordinates: files, the web, NACA 4-digit, the CST fit
 using AirfoilTools: read_airfoil, write_airfoil_csv, dat_to_csv, from_url_to_csv, naca4, cst_fit
-export read_airfoil, write_airfoil_csv, dat_to_csv, from_url_to_csv, naca4, cst_fit
-# The airfoil of a mesh, built from AirfoilTools' points (internal)
-include("MeshAirfoil.jl")
+export AirfoilPoints, read_airfoil, write_airfoil_csv, dat_to_csv, from_url_to_csv, naca4, cst_fit
+# The airfoil as the .geo writes it, built from an AirfoilPoints (internal)
+include("GeoAirfoil.jl")
 
 # Meshes: the .geo writer, what every mesh shares, the structured and the hybrid mesh, their boundaries
 include("GeoWriter.jl")

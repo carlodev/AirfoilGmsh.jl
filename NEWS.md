@@ -17,14 +17,20 @@ reads and writes the coordinates, finds the trailing and leading edge, and holds
 - `read_airfoil`, `write_airfoil_csv`, `dat_to_csv`, `from_url_to_csv`, `naca4` and `cst_fit` are AirfoilTools'
   functions, re-exported, so scripts that use them keep working. `write_airfoil_csv(filename, ap)` also writes an
   `AirfoilPoints`.
+- `AirfoilPoints` is now AirfoilTools' airfoil type, re-exported: the upper and the lower surface from the leading
+  edge (`xu`, `yu`, `xl`, `yl`), built with `AirfoilPoints(read_airfoil(file)...)` or `AirfoilPoints(naca4("0012")...)`.
+  It is the airfoil type of AirfoilTools, AirfoilGmsh and VMSAdjoint.
 - Dependencies: AirfoilTools and Gmsh (HDF5 stays a weak dependency). Downloads and LinearAlgebra are gone.
 - Julia 1.12 or later.
 
 ### Breaking changes
 
-- Removed `AirfoilParams`, `AirfoilPoints` (AirfoilGmsh's own), `get_airfoil_features`, `get_coordinates`,
-  `is_sharp` and `get_airfoil_name`. Use AirfoilTools: `ap = AirfoilPoints(read_airfoil(file)...)`, then
-  `is_sharp(ap)`, `trailing_edge(ap)`, `selig(ap)`, `chord(ap)`. The mesh uses an internal `MeshAirfoil`.
+- AirfoilGmsh's own `AirfoilPoints` (a Selig matrix with leading- and trailing-edge indices) is replaced by
+  AirfoilTools' type of the same name, see above. Its fields `coordinates`, `num`, `leading_edge` and
+  `trailing_edge` are gone.
+- Removed `AirfoilParams`, `get_airfoil_features`, `get_coordinates`, `is_sharp` and `get_airfoil_name`. Use
+  AirfoilTools: `ap = AirfoilPoints(read_airfoil(file)...)`, then `is_sharp(ap)`, `trailing_edge(ap)`, `selig(ap)`,
+  `chord(ap)`. The mesh uses an internal `GeoAirfoil`.
 - Removed `get_airfoil_coordinates` and `get_airfoil_coordinates_`. Use `AirfoilPoints(read_airfoil(file)...)`:
   its fields `xu`, `yu`, `xl`, `yl` are the two surfaces, from the leading edge.
 

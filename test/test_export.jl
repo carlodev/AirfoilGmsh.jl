@@ -68,10 +68,19 @@ mktempdir() do dir
         msh = create_msh(geo)
         @test_throws ArgumentError export_cgns(msh; gmsh_exe = "no_such_gmsh_executable")
         @test_throws ArgumentError export_cgns(joinpath(dir, "missing.msh"))
-        # the CGNS file is written by a Gmsh executable built with CGNS: set AIRFOILGMSH_GMSH to test it
+        # the CGNS file is written by a Gmsh executable built with CGNS: ENV["AIRFOILGMSH_GMSH"] (then it must work), or
+        # a gmsh on the PATH, if it has CGNS. CI has neither, so there the test is skipped.
         exe = get(ENV, "AIRFOILGMSH_GMSH", "")
+        if isempty(exe) && Sys.which("gmsh") !== nothing
+            exe = try
+                AirfoilGmsh.cgns_gmsh("gmsh")
+            catch e
+                e isa ArgumentError || rethrow()
+                ""
+            end
+        end
         if isempty(exe)
-            @test_skip "export_cgns needs a Gmsh executable with CGNS (ENV[\"AIRFOILGMSH_GMSH\"])"
+            @test_skip "export_cgns needs a Gmsh executable with CGNS (ENV[\"AIRFOILGMSH_GMSH\"], or gmsh on the PATH)"
         else
             out = export_cgns(msh; gmsh_exe = exe, output = joinpath(dir, "export.cgns"))
             h5open(out, "r") do f

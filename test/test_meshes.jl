@@ -1,11 +1,13 @@
 # End to end: .geo -> Gmsh -> .msh -> Gridap, for the structured and the hybrid mesh in 2D and 3D. Every mesh must
-# have one cell type, the physical groups Gridap needs, the right area (no hole, no overlap), every boundary vertex
-# in exactly one group, and in 3D be periodic in z.
+# have one cell type, the physical groups Gridap needs, the right area (no hole, no overlap), no self-intersection,
+# every boundary vertex in exactly one group, and in 3D be periodic in z.
 
 using Gridap, GridapGmsh
 using Gridap.Geometry: get_grid_topology, get_isboundary_face
-using AirfoilGmsh: gmsh, with_gmsh, MeshAirfoil
+using AirfoilGmsh: gmsh, with_gmsh, GeoAirfoil
 using AirfoilTools: CSTDesign
+
+include("mesh_checks.jl")
 
 const BOUNDARY = ["airfoil", "inlet", "outlet", "limits"]
 
@@ -21,7 +23,7 @@ const SIZES_UPSTREAM = HybridSizes(farfield = 1.0, wake = 0.1, wake_width = 0.2,
 
 "Area and perimeter of the airfoil polygon (its spline differs by O(h²))."
 function airfoil_polygon(csv, chord = 1.0)
-    P = MeshAirfoil(csv, chord).P
+    P = GeoAirfoil(csv, chord).P
     n = size(P, 1)
     area = abs(sum(P[i, 1] * P[mod1(i + 1, n), 2] - P[mod1(i + 1, n), 1] * P[i, 2] for i in 1:n)) / 2
     perimeter = sum(hypot(P[mod1(i + 1, n), 1] - P[i, 1], P[mod1(i + 1, n), 2] - P[i, 2]) for i in 1:n)
@@ -62,6 +64,7 @@ function check_mesh(dir, name, cell, args...; label = "")
     counts = element_counts(msh)
     @test collect(keys(counts)) == [cell]   # one cell type, as GridapGmsh needs
     @test inverted_cells(msh) == 0
+    @test isempty(mesh_defects(msh))        # no element overlaps another (in 3D: in the plane z = 0)
 
     model = GmshDiscreteModel(msh)
     names = get_face_labeling(model).tag_to_name
@@ -91,6 +94,29 @@ function check_mesh(dir, name, cell, args...; label = "")
 end
 
 mktempdir() do dir
+    @testset "self-intersection check" begin
+        # mesh_defects finds overlapping and folded elements: a square, two squares that overlap, a folded square
+        function square_mesh(file; second = false, fold = false)
+            with_gmsh() do
+                gmsh.model.occ.addRectangle(0, 0, 0, 1, 1)
+                second && gmsh.model.occ.addRectangle(0.5, 0.5, 0, 1, 1)
+                gmsh.model.occ.synchronize()
+                gmsh.option.setNumber("Mesh.MeshSizeMax", 0.2)
+                gmsh.model.mesh.generate(2)
+                if fold   # move a node of the inside across its neighbours
+                    tags, _, _ = gmsh.model.mesh.getNodes(2, 1)
+                    gmsh.model.mesh.setNode(tags[1], [1.7, 0.5, 0.0], Float64[])
+                end
+                gmsh.write(file)
+            end
+            return file
+        end
+        @test isempty(mesh_defects(square_mesh(joinpath(dir, "square.msh"))))
+        overlap = mesh_defects(square_mesh(joinpath(dir, "overlap.msh"); second = true))
+        @test any(occursin("cross", d) for d in overlap) && any(occursin("counterclockwise", d) for d in overlap)
+        @test !isempty(mesh_defects(square_mesh(joinpath(dir, "fold.msh"); fold = true)))
+    end
+
     @testset "structured" begin
         info2 = DomainInfo(dimension = 2, elements = :quad)
         _, nquad = check_mesh(dir, "sd7003s", "Quadrilateral", DIVS, info2, BL_STRUCTURED; label = "structured 2D quad")
@@ -121,6 +147,7 @@ mktempdir() do dir
         @test at(12.0, -12sind(8) + H) && at(12.0, -12sind(8) - H)   # at the outlet x = L, on the chord line scaled by L/chord
         msh = create_msh(geo)
         @test inverted_cells(msh) == 0
+        @test isempty(mesh_defects(msh))
         area, _ = airfoil_polygon(csv, 2.0)
         @test sum(∫(1)Measure(Triangulation(GmshDiscreteModel(msh)), 2)) ≈ π * 12^2 / 2 + 2 * 12 * 12 - area rtol = 5e-3
     end

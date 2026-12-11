@@ -171,7 +171,7 @@ Negative when the band edge cuts through the airfoil. `create_geofile` requires 
 `$(MIN_BAND_CLEARANCE) H`. A thin or strongly cambered airfoil needs a band thicker than its height above the chord
 line.
 """
-function band_clearance(a::MeshAirfoil, AoA::Real, H::Real)
+function band_clearance(a::GeoAirfoil, AoA::Real, H::Real)
     P = a.P
     s, c = sind(AoA), cosd(AoA)
     p(i) = (P[i, 1] * c + P[i, 2] * s, -P[i, 1] * s + P[i, 2] * c)   # the point i turned by AoA, as in the .geo

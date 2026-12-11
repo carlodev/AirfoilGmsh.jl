@@ -67,7 +67,7 @@ sum(∫(1)Measure(Γ, 2))                                                 # 2.03
 ## How it works
 
 1. The airfoil CSV file is read with [AirfoilTools](https://github.com/carlodev/AirfoilTools.jl), which finds its
-   leading and trailing edges ([`MeshAirfoil`](@ref AirfoilGmsh.MeshAirfoil)).
+   leading and trailing edges ([`GeoAirfoil`](@ref AirfoilGmsh.GeoAirfoil)).
 2. [`create_geofile`](@ref) writes the points, splines and blocks of the mesh as a `.geo` script, together with
    its options as GUI parameters. Options are checked before anything is written.
 3. [`create_msh`](@ref) opens the `.geo` in the bundled Gmsh, optionally overriding some parameters, and writes the

@@ -124,7 +124,7 @@ point with the smallest x, where the leading-edge spline is split), arclength an
 both halves of the leading-edge spline, the length of the upper and lower splines, and the largest
 concave curvature (an offset further than its radius would fold).
 """
-function band_geometry(Airfoil::MeshAirfoil)
+function band_geometry(Airfoil::GeoAirfoil)
     P = Airfoil.P
     num = Airfoil.num
     te, le = Airfoil.te, Airfoil.le_spline

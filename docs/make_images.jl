@@ -7,7 +7,7 @@
 
 ENV["GKSwstype"] = "100"   # GR without a window
 using AirfoilGmsh, Plots
-using AirfoilGmsh: gmsh, with_gmsh, MeshAirfoil
+using AirfoilGmsh: gmsh, with_gmsh, GeoAirfoil
 using AirfoilTools: AirfoilPoints, CSTDesign, selig
 
 const ASSETS = joinpath(@__DIR__, "src", "assets")
@@ -201,7 +201,7 @@ view = (sin(θ) * cos(φ), sin(φ), cos(θ) * cos(φ))   # towards the viewer
 near_airfoil(s) = hypot((s[1] + s[4]) / 2 - 0.45, (s[2] + s[5]) / 2) < 0.75
 back = filter(near_airfoil, mesh_lines(msh3; surface_group = "zm").cells)
 # the airfoil faces that face the viewer (normals oriented away from the inside of the airfoil)
-outline = let P = MeshAirfoil(joinpath(WORK, "E387.csv"), 1.0).P
+outline = let P = GeoAirfoil(joinpath(WORK, "E387.csv"), 1.0).P
     [(x * cosd(6) + y * sind(6), -x * sind(6) + y * cosd(6)) for (x, y) in zip(P[:, 1], P[:, 2])]
 end
 function inside_outline(p)   # ray casting
