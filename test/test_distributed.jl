@@ -5,9 +5,9 @@ using Gridap, GridapGmsh, GridapDistributed, PartitionedArrays
 using Gridap.Geometry: get_grid_topology, get_faces, get_face_mask
 
 const NPARTS = 4
-const DIST_DIVS = DomainMeshDivisions(Inlet = DomainDivision(20, 1.0), Vertical = DomainDivision(15, 1.15),
-                                      Shear = DomainDivision(15, 1.1), Airfoil_Top = DomainDivision(40, 1.0),
-                                      Airfoil_Bottom = DomainDivision(30, 1.0), Edge = DomainDivision(5, 1.0))
+const DIST_DIVS = DomainMeshDivisions(inlet = DomainDivision(20, 1.0), vertical = DomainDivision(15, 1.15),
+                                      shear = DomainDivision(15, 1.1), airfoil_top = DomainDivision(40, 1.0),
+                                      airfoil_bottom = DomainDivision(30, 1.0), edge = DomainDivision(5, 1.0))
 const DIST_BL_HYBRID = BoundaryLayer(H_levels = 0.02, N_levels = 10, G = 1.15)
 const DIST_SIZES = HybridSizes(farfield = 1.0, wake = 0.1, wake_width = 0.2)
 

@@ -13,10 +13,10 @@ include("mesh_checks.jl")
 const BOUNDARY = ["airfoil", "inlet", "outlet", "limits"]
 
 # Coarse node counts and sizes, so that the tests run fast
-const DIVS = DomainMeshDivisions(Inlet = DomainDivision(20, 1.0), Vertical = DomainDivision(15, 1.15),
-                                 Shear = DomainDivision(15, 1.1), Airfoil_Top = DomainDivision(40, 1.0),
-                                 Airfoil_Bottom = DomainDivision(30, 1.0), Edge = DomainDivision(5, 1.0),
-                                 Nz = DomainDivision(3, 1.0))
+const DIVS = DomainMeshDivisions(inlet = DomainDivision(20, 1.0), vertical = DomainDivision(15, 1.15),
+                                 shear = DomainDivision(15, 1.1), airfoil_top = DomainDivision(40, 1.0),
+                                 airfoil_bottom = DomainDivision(30, 1.0), edge = DomainDivision(5, 1.0),
+                                 nz = DomainDivision(3, 1.0))
 const BL_STRUCTURED = BoundaryLayer(H_levels = 0.3, N_levels = 10, G = 1.1)   # clears the thick, cambered NACA 6422
 const BL_HYBRID = BoundaryLayer(H_levels = 0.02, N_levels = 10, G = 1.15)
 const SIZES = HybridSizes(farfield = 1.0, wake = 0.1, wake_width = 0.2)
@@ -76,7 +76,7 @@ function check_sides(model, csv, info)
     function vertices_at((x, y))
         p = (x * cosd(info.AoA) + y * sind(info.AoA), -x * sind(info.AoA) + y * cosd(info.AoA))
         found = findall(v -> hypot(v[1] - p[1], v[2] - p[2]) < 1e-8, xy)
-        @test length(found) == (D == 2 ? 1 : DIVS.Nz.numdiv)
+        @test length(found) == (D == 2 ? 1 : DIVS.nz.numdiv)
         return found
     end
     top0, bottom0 = mask("airfoil_top", 0), mask("airfoil_bottom", 0)
@@ -134,7 +134,7 @@ function check_mesh(dir, name, cell, args...; label = "")
         @test sum(num_dirichlet_dofs(TestFESpace(model, reffe; dirichlet_tags = [t])) for t in BOUNDARY) == nb
     else
         # periodic in z: the z = Hz layer of nodes is glued to the z = 0 one
-        nz = DIVS.Nz.numdiv
+        nz = DIVS.nz.numdiv
         @test num_vertices(model) == mesh_nodes(msh) * nz ÷ (nz + 1)
     end
     @info "mesh $label" counts
@@ -171,10 +171,10 @@ mktempdir() do dir
         check_mesh(dir, "NACA6422", "Triangle", DIVS,
                    DomainInfo(dimension = 2, elements = :tri, AoA = 5.0, inlet_shape = :straight, inlet_corner = (-4.0, 3.0)),
                    BL_STRUCTURED; label = "structured 2D tri, blunt, straight inlet")
-        # the 3D mesh is the 2D one extruded in Nz layers
+        # the 3D mesh is the 2D one extruded in nz layers
         _, nhex = check_mesh(dir, "sd7003s", "Hexahedron", DIVS, DomainInfo(dimension = 3, elements = :hex), BL_STRUCTURED;
                              label = "structured 3D hex")
-        @test nhex == nquad * DIVS.Nz.numdiv
+        @test nhex == nquad * DIVS.nz.numdiv
         check_mesh(dir, "E387", "Tetrahedron", DIVS, DomainInfo(dimension = 3, elements = :tetra, inlet_shape = :straight),
                    BL_STRUCTURED; label = "structured 3D tetra, straight inlet")
         # the sides in 3D with a blunt base, turned by the angle of attack
@@ -302,9 +302,9 @@ mktempdir() do dir
 
     @testset "VMSAdjoint's structured mesh" begin
         # the options of the README that give VMSAdjoint's own C-mesh: 11220 quadrilaterals, 11429 nodes
-        divs = DomainMeshDivisions(Inlet = DomainDivision(25, 1.0), Vertical = DomainDivision(20, 1.15),
-                                   Shear = DomainDivision(25, 1.1),
-                                   Airfoil_Top = DomainDivision(60, 1.0), Airfoil_Bottom = DomainDivision(35, 1.0))
+        divs = DomainMeshDivisions(inlet = DomainDivision(25, 1.0), vertical = DomainDivision(20, 1.15),
+                                   shear = DomainDivision(25, 1.1),
+                                   airfoil_top = DomainDivision(60, 1.0), airfoil_bottom = DomainDivision(35, 1.0))
         info = DomainInfo(dimension = 2, C = 8.0, L = 8.0, AoA = 4.0, elements = :quad)
         geo = create_geofile(AirfoilPoints(naca4("0012")...), divs, info, BoundaryLayer(H_levels = 0.35, N_levels = 50, G = 1.15);
                              dir = joinpath(dir, "vmsadjoint"), name = "n0012")

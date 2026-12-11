@@ -42,8 +42,8 @@ and the mesh is rebuilt. Only the parameters a mesh uses are written.
 | Option | `.geo` parameter |
 |---|---|
 | `DomainInfo`: `AoA`, `C`, `L`, `inlet_corner`, `Hz` | `AoA`, `C`, `L`, `X_inlet` and `Y_limits`, `Hz` |
-| `DomainMeshDivisions`: `Airfoil_Top`, `Airfoil_Bottom`, `Edge`, `Inlet`, `Nz` | `N_airfoil_top`, `N_airfoil_bottom`, `N_edge`, `N_inlet`, `Nz` |
-| `DomainMeshDivisions`: `Vertical`, `Shear` (structured) | `N_vertical`, `P_vertical`, `N_shear`, `P_shear` |
+| `DomainMeshDivisions`: `airfoil_top`, `airfoil_bottom`, `edge`, `inlet`, `nz` | `N_airfoil_top`, `N_airfoil_bottom`, `N_edge`, `N_inlet`, `Nz` |
+| `DomainMeshDivisions`: `vertical`, `shear` (structured) | `N_vertical`, `P_vertical`, `N_shear`, `P_shear` |
 | `BoundaryLayer`: `H_levels`, `N_levels`, `G` | `Refinement_offset`, `N_refinement`, `P_refinement` |
 | `HybridSizes` (hybrid) | `Size_farfield`, `Size_wake`, `Wake_length`, `Wake_width`, `Size_upstream`, `Upstream_length`, `Upstream_width`, `Upstream_gap`, `Strip_length`, `Curv_turn_deg` |
 
@@ -148,22 +148,22 @@ VMSAdjoint built two meshes with its own Gmsh code. These options make the same 
 
 ```julia
 # structured C-mesh: 11220 quadrilaterals, as VMSAdjoint's
-divs = DomainMeshDivisions(Inlet = DomainDivision(25, 1.0), Vertical = DomainDivision(20, 1.15),
-                           Shear = DomainDivision(25, 1.1),
-                           Airfoil_Top = DomainDivision(60, 1.0), Airfoil_Bottom = DomainDivision(35, 1.0))
+divs = DomainMeshDivisions(inlet = DomainDivision(25, 1.0), vertical = DomainDivision(20, 1.15),
+                           shear = DomainDivision(25, 1.1),
+                           airfoil_top = DomainDivision(60, 1.0), airfoil_bottom = DomainDivision(35, 1.0))
 geo = create_geofile(ap, divs, DomainInfo(dimension = 2, C = 8.0, L = 8.0, AoA = AoA),
                      BoundaryLayer(H_levels = 0.35, N_levels = 50, G = 1.15); dir, name)
 
 # unstructured triangles: about 40000, as VMSAdjoint's (within 2%)
 n = 188   # spacing 0.005: the surface length from x = 0.07 to the trailing edge / 0.005 + 1, for a NACA 0012
-divs = DomainMeshDivisions(Airfoil_Top = DomainDivision(n, 1.0), Airfoil_Bottom = DomainDivision(n, 1.0))
+divs = DomainMeshDivisions(airfoil_top = DomainDivision(n, 1.0), airfoil_bottom = DomainDivision(n, 1.0))
 geo = create_geofile(ap, divs, DomainInfo(dimension = 2, C = 8.0, L = 8.0, AoA = AoA, elements = :tri, hybrid = true),
                      BoundaryLayer(H_levels = 0.02, N_levels = 29, G = 1.12),
                      HybridSizes(farfield = 0.5, wake = 0.03, wake_length = 2.0, wake_width = 0.3, curv_turn_deg = 5.0);
                      dir, name)
 ```
 
-For `meshref ≠ 1`, multiply every node count except `Vertical`'s 20 by `meshref` (structured), or divide the
+For `meshref ≠ 1`, multiply every node count except `vertical`'s 20 by `meshref` (structured), or divide the
 spacing 0.005 and the sizes `farfield` and `wake` by it (unstructured); the boundary layer stays. The smallest
 angle of the structured mesh is 54° here against 31°–35° in VMSAdjoint's; the triangles have the same smallest
 angle (1.2° against 1.1°) and mean quality. The README lists the small differences in geometry, and

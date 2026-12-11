@@ -39,7 +39,7 @@ using Pkg
 Pkg.add("AirfoilGmsh")
 ```
 
-AirfoilGmsh requires Julia 1.10 or later.
+AirfoilGmsh requires Julia 1.12 or later.
 
 ## Quick start
 
@@ -90,3 +90,15 @@ defaults.
 The repository has commented scripts in
 [`examples/`](https://github.com/carlodev/AirfoilGmsh.jl/tree/master/examples), from a quick start to a potential
 flow solved in Gridap with the physical groups as boundary conditions.
+
+## Related packages
+
+- [AirfoilTools](https://github.com/carlodev/AirfoilTools.jl): the airfoil geometry AirfoilGmsh is built on
+  (coordinates, NACA airfoils, CST and other parametrizations).
+- [SegregatedVMSSolver](https://github.com/carlodev/SegregatedVMSSolver.jl): a flow solver on Gridap. Its boundary
+  conditions read the physical groups of AirfoilGmsh by name (`airfoil`, `inlet`, `outlet`, `limits`).
+- [VMSAdjoint](https://github.com/carlodev/VMSAdjoint.jl): adjoint-based shape optimization on SegregatedVMSSolver,
+  which meshes each design with AirfoilGmsh.
+
+SegregatedVMSSolver's README lists all of them
+([Ecosystem](https://github.com/carlodev/SegregatedVMSSolver.jl#ecosystem)).

@@ -14,7 +14,7 @@ N_airfoil_top = DefineNumber[ 40, Name "Parameters/N_airfoil_top" ];   // nodes 
 N_airfoil_bottom = DefineNumber[ 40, Name "Parameters/N_airfoil_bottom" ];   // nodes on the lower surface
 N_inlet = DefineNumber[ 24, Name "Parameters/N_inlet" ];   // nodes around the leading edge: its spline, the band arc and the inlet
 Refinement_offset = DefineNumber[ 0.1, Name "Parameters/Refinement_offset" ];   // thickness of the refinement band
-N_refinement = DefineNumber[ 18.0, Name "Parameters/N_refinement" ];   // nodes across it
+N_refinement = DefineNumber[ 18, Name "Parameters/N_refinement" ];   // nodes across it
 P_refinement = DefineNumber[ 1.15, Name "Parameters/P_refinement" ];   // growth ratio across it, from the wall
 N_vertical = DefineNumber[ 20, Name "Parameters/N_vertical" ];   // nodes from the band to the limits and the inlet
 P_vertical = DefineNumber[ 1.18, Name "Parameters/P_vertical" ];   // growth ratio, outward
@@ -225,6 +225,22 @@ Point(200) = {(0.9997532801828658)*Cos(AoA) + (-3.585497734286125e-5)*Sin(AoA), 
 Spline(1) = {1:84};
 Spline(2) = {84:118};
 Spline(3) = {118:200, 1};
+// The leading-edge spline, split at the leading edge (point 101): le_top from point 84, le_bottom to point 118
+af_le[] = BooleanFragments{ Curve{2}; Delete; }{ Point{101}; Delete; };
+af_b[] = Abs(Boundary{ Curve{af_le[0]}; });
+If (af_b[0] == 84 || af_b[1] == 84)
+  le_top = af_le[0]; le_bottom = af_le[1];
+Else
+  le_top = af_le[1]; le_bottom = af_le[0];
+EndIf
+af_b[] = Abs(Boundary{ Curve{le_top}; });
+If (af_b[0] != 84)
+  le_top = -le_top;
+EndIf
+af_b[] = Abs(Boundary{ Curve{le_bottom}; });
+If (af_b[0] != 101)
+  le_bottom = -le_bottom;
+EndIf
 
 // ---- Blocks
 Point(201) = {0, Y_limits, 0};
@@ -233,71 +249,80 @@ Point(203) = {chord, Y_limits, 0};
 Point(204) = {chord, -Y_limits, 0};
 Point(205) = {L, Y_limits, 0};
 Point(206) = {L, -Y_limits, 0};
-Point(207) = {L, L*(-(1.0)*Sin(AoA) + (-1.6653345369377347e-17)*Cos(AoA)), 0};
+Point(207) = {L, L/chord*(-(1.0)*Sin(AoA) + (-1.6653345369377347e-17)*Cos(AoA)), 0};
 Point(208) = {0, 0, 0};
 Point(209) = {Refinement_offset*Sin(AoA), Refinement_offset*Cos(AoA), 0};
 Point(210) = {-Refinement_offset*Sin(AoA), -Refinement_offset*Cos(AoA), 0};
-Point(211) = {chord*Cos(AoA), chord*(-(1.0)*Sin(AoA) + (-1.6653345369377347e-17)*Cos(AoA)) + Refinement_offset, 0};
-Point(212) = {chord*Cos(AoA), chord*(-(1.0)*Sin(AoA) + (-1.6653345369377347e-17)*Cos(AoA)) - Refinement_offset, 0};
-Point(213) = {L, L*(-(1.0)*Sin(AoA) + (-1.6653345369377347e-17)*Cos(AoA)) + Refinement_offset, 0};
-Point(214) = {L, L*(-(1.0)*Sin(AoA) + (-1.6653345369377347e-17)*Cos(AoA)) - Refinement_offset, 0};
-Circle(4) = {202, 208, 201};
-Circle(5) = {210, 208, 209};
-Line(6) = {201, 203};
-Line(7) = {209, 211};
-Line(8) = {202, 204};
-Line(9) = {210, 212};
-Line(10) = {203, 205};
-Line(11) = {211, 213};
-Line(12) = {1, 207};
-Line(13) = {212, 214};
-Line(14) = {204, 206};
-Line(15) = {84, 209};
-Line(16) = {118, 210};
-Line(17) = {1, 211};
-Line(18) = {1, 212};
-Line(19) = {207, 213};
-Line(20) = {207, 214};
-Line(21) = {209, 201};
-Line(22) = {210, 202};
-Line(23) = {211, 203};
-Line(24) = {212, 204};
-Line(25) = {213, 205};
-Line(26) = {214, 206};
-loop1 = newcl; Curve Loop(loop1) = {-21, -5, 22, 4};
+Point(211) = {chord*Cos(AoA), chord/chord*(-(1.0)*Sin(AoA) + (-1.6653345369377347e-17)*Cos(AoA)) + Refinement_offset, 0};
+Point(212) = {chord*Cos(AoA), chord/chord*(-(1.0)*Sin(AoA) + (-1.6653345369377347e-17)*Cos(AoA)) - Refinement_offset, 0};
+Point(213) = {L, L/chord*(-(1.0)*Sin(AoA) + (-1.6653345369377347e-17)*Cos(AoA)) + Refinement_offset, 0};
+Point(214) = {L, L/chord*(-(1.0)*Sin(AoA) + (-1.6653345369377347e-17)*Cos(AoA)) - Refinement_offset, 0};
+Circle(6) = {202, 208, 201};
+Circle(7) = {210, 208, 209};
+Line(8) = {201, 203};
+Line(9) = {209, 211};
+Line(10) = {202, 204};
+Line(11) = {210, 212};
+Line(12) = {203, 205};
+Line(13) = {211, 213};
+Line(14) = {1, 207};
+Line(15) = {212, 214};
+Line(16) = {204, 206};
+Line(17) = {84, 209};
+Line(18) = {118, 210};
+Line(19) = {1, 211};
+Line(20) = {1, 212};
+Line(21) = {207, 213};
+Line(22) = {207, 214};
+Line(23) = {209, 201};
+Line(24) = {210, 202};
+Line(25) = {211, 203};
+Line(26) = {212, 204};
+Line(27) = {213, 205};
+Line(28) = {214, 206};
+loop1 = newcl; Curve Loop(loop1) = {-23, -7, 24, 6};
 Plane Surface(1) = {loop1};
-loop1 = newcl; Curve Loop(loop1) = {6, -23, -7, 21};
+loop1 = newcl; Curve Loop(loop1) = {8, -25, -9, 23};
 Plane Surface(2) = {loop1};
-loop1 = newcl; Curve Loop(loop1) = {8, -24, -9, 22};
+loop1 = newcl; Curve Loop(loop1) = {10, -26, -11, 24};
 Plane Surface(3) = {loop1};
-loop1 = newcl; Curve Loop(loop1) = {10, -25, -11, 23};
+loop1 = newcl; Curve Loop(loop1) = {12, -27, -13, 25};
 Plane Surface(4) = {loop1};
-loop1 = newcl; Curve Loop(loop1) = {14, -26, -13, 24};
+loop1 = newcl; Curve Loop(loop1) = {16, -28, -15, 26};
 Plane Surface(5) = {loop1};
-loop1 = newcl; Curve Loop(loop1) = {-15, 2, 16, 5};
+loop1 = newcl; Curve Loop(loop1) = {-17, le_top, le_bottom, 18, 7};
 Plane Surface(6) = {loop1};
-loop1 = newcl; Curve Loop(loop1) = {7, -17, 1, 15};
+loop1 = newcl; Curve Loop(loop1) = {9, -19, 1, 17};
 Plane Surface(7) = {loop1};
-loop1 = newcl; Curve Loop(loop1) = {9, -18, -3, 16};
+loop1 = newcl; Curve Loop(loop1) = {11, -20, -3, 18};
 Plane Surface(8) = {loop1};
-loop1 = newcl; Curve Loop(loop1) = {11, -19, -12, 17};
+loop1 = newcl; Curve Loop(loop1) = {13, -21, -14, 19};
 Plane Surface(9) = {loop1};
-loop1 = newcl; Curve Loop(loop1) = {13, -20, -12, 18};
+loop1 = newcl; Curve Loop(loop1) = {15, -22, -14, 20};
 Plane Surface(10) = {loop1};
 
 // ---- Node distributions
-Transfinite Curve {4, 5, 2} = N_inlet Using Progression 1;
-Transfinite Curve {6, 7, 1} = N_airfoil_top Using Progression 1;
-Transfinite Curve {8, 9, 3} = N_airfoil_bottom Using Progression 1;
-Transfinite Curve {15, 16, 17, 18, 19, 20} = N_refinement Using Progression P_refinement;
-Transfinite Curve {21, 22, 23, 24, 25, 26} = N_vertical Using Progression P_vertical;
-Transfinite Curve {10, 11, 12, 13, 14} = N_shear Using Progression P_shear;
+Transfinite Curve {6, 7} = N_inlet Using Progression 1;
+// The N_inlet nodes of the leading-edge spline, shared by length between its halves
+If (N_inlet < 3)
+  Error("AirfoilGmsh: N_inlet = %g: the leading-edge spline is split at the leading edge, so it needs at least 3 nodes", N_inlet);
+EndIf
+N_le_top_ = Max(2, Min(N_inlet - 1, Round((N_inlet - 1)*0.5) + 1));
+N_le_top = N_le_top_;
+N_le_bottom = N_inlet - N_le_top_ + 1;
+Transfinite Curve {le_top} = N_le_top Using Progression 1;
+Transfinite Curve {le_bottom} = N_le_bottom Using Progression 1;
+Transfinite Curve {8, 9, 1} = N_airfoil_top Using Progression 1;
+Transfinite Curve {10, 11, 3} = N_airfoil_bottom Using Progression 1;
+Transfinite Curve {17, 18, 19, 20, 21, 22} = N_refinement Using Progression P_refinement;
+Transfinite Curve {23, 24, 25, 26, 27, 28} = N_vertical Using Progression P_vertical;
+Transfinite Curve {12, 13, 14, 15, 16} = N_shear Using Progression P_shear;
 Transfinite Surface {1};
 Transfinite Surface {2};
 Transfinite Surface {3};
 Transfinite Surface {4};
 Transfinite Surface {5};
-Transfinite Surface {6};
+Transfinite Surface {6} = {209, 84, 118, 210};
 Transfinite Surface {7};
 Transfinite Surface {8};
 Transfinite Surface {9};
@@ -308,7 +333,7 @@ Recombine Surface {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
 // The boundary curves are sorted by bounding box: inside the box of the airfoil curves is the airfoil,
 // at x = L the outlet, at y = ±Y_limits the limits, and the rest is the inlet
 bnd_tol = 1e-3*chord;
-bnd_af[] = {1, 2, 3};
+bnd_af[] = {1, Abs(le_top), Abs(le_bottom), 3};
 bnd_box[] = BoundingBox Curve{Abs(bnd_af[0])};
 For bnd_i In {1:#bnd_af[]-1}
   bnd_bb[] = BoundingBox Curve{Abs(bnd_af[bnd_i])};
@@ -370,3 +395,8 @@ Physical Curve("outlet", 3) = {bnd_c_outlet[]};
 If (#bnd_p_outlet[] > 0)
   Physical Point("outlet", 3) = {bnd_p_outlet[]};
 EndIf
+// The sides of the airfoil: in airfoil too, split at the leading edge (the LE point is in both)
+Physical Curve("airfoil_top", 7) = {1, Abs(le_top)};
+Physical Point("airfoil_top", 7) = {Unique(Abs(Boundary{ Curve{1, Abs(le_top)}; }))};
+Physical Curve("airfoil_bottom", 8) = {Abs(le_bottom), 3};
+Physical Point("airfoil_bottom", 8) = {Unique(Abs(Boundary{ Curve{Abs(le_bottom), 3}; }))};

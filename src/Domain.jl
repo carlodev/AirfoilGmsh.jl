@@ -29,8 +29,8 @@ function MeshSetup(source::AirfoilSource, name::String, divs::DomainMeshDivision
     m = MeshSetup(airfoil, info, divs, bl, sizes, hybrid, info.elements isa Union{QUAD,HEX}, info.inlet_shape == :curved,
                   hybrid && info.bl_mesh == :structured, hybrid && info.upstream_mesh == :structured,
                   hybrid && sizes.upstream_length > 0)
-    if hybrid && !m.band && sizes.curv_turn_deg == 0 && divs.Inlet.numdiv < 3
-        throw(ArgumentError("Hybrid mesh with curv_turn_deg = 0: Inlet = $(divs.Inlet.numdiv) nodes: the leading-edge spline is " *
+    if hybrid && !m.band && sizes.curv_turn_deg == 0 && divs.inlet.numdiv < 3
+        throw(ArgumentError("Hybrid mesh with curv_turn_deg = 0: inlet = $(divs.inlet.numdiv) nodes: the leading-edge spline is " *
                             "split at the leading edge, so it needs at least 3"))
     end
     if !hybrid
@@ -154,23 +154,23 @@ function write_header!(g::GeoFile, m::MeshSetup)
     end
     if info.dimension == 3
         parameter(g, "Hz", info.chord * info.Hz; doc = "span; periodic in z")
-        parameter(g, "Nz", divs.Nz.numdiv; doc = "element layers across the span")
+        parameter(g, "Nz", divs.nz.numdiv; doc = "element layers across the span")
     end
-    parameter(g, "N_airfoil_top", divs.Airfoil_Top.numdiv; doc = "nodes on the upper surface, x = 0.07 to the trailing edge")
-    parameter(g, "N_airfoil_bottom", divs.Airfoil_Bottom.numdiv; doc = "nodes on the lower surface")
-    blunt && parameter(g, "N_edge", divs.Edge.numdiv; doc = "nodes on the base of the trailing edge")
+    parameter(g, "N_airfoil_top", divs.airfoil_top.numdiv; doc = "nodes on the upper surface, x = 0.07 to the trailing edge")
+    parameter(g, "N_airfoil_bottom", divs.airfoil_bottom.numdiv; doc = "nodes on the lower surface")
+    blunt && parameter(g, "N_edge", divs.edge.numdiv; doc = "nodes on the base of the trailing edge")
     if !m.hybrid || (!m.band && s.curv_turn_deg == 0)
-        parameter(g, "N_inlet", divs.Inlet.numdiv; doc = m.hybrid ? "nodes on the leading-edge spline (x < 0.07)" :
+        parameter(g, "N_inlet", divs.inlet.numdiv; doc = m.hybrid ? "nodes on the leading-edge spline (x < 0.07)" :
                                                          "nodes around the leading edge: its spline, the band arc and the inlet")
     end
     parameter(g, "Refinement_offset", bl.H_levels; doc = m.hybrid ? "boundary-layer thickness" : "thickness of the refinement band")
     parameter(g, "N_refinement", bl.N_levels; doc = "nodes across it")
     parameter(g, "P_refinement", bl.G; doc = "growth ratio across it, from the wall")
     if !m.hybrid
-        parameter(g, "N_vertical", divs.Vertical.numdiv; doc = "nodes from the band to the limits and the inlet")
-        parameter(g, "P_vertical", divs.Vertical.progression; doc = "growth ratio, outward")
-        parameter(g, "N_shear", divs.Shear.numdiv; doc = "nodes along the wake, trailing edge to outlet")
-        parameter(g, "P_shear", divs.Shear.progression; doc = "growth ratio, downstream")
+        parameter(g, "N_vertical", divs.vertical.numdiv; doc = "nodes from the band to the limits and the inlet")
+        parameter(g, "P_vertical", divs.vertical.progression; doc = "growth ratio, outward")
+        parameter(g, "N_shear", divs.shear.numdiv; doc = "nodes along the wake, trailing edge to outlet")
+        parameter(g, "P_shear", divs.shear.progression; doc = "growth ratio, downstream")
         return
     end
     parameter(g, "Size_farfield", s.farfield; doc = "element size away from the airfoil and the boxes")

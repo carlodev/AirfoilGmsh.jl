@@ -52,7 +52,7 @@ Pkg.add("AirfoilGmsh")
 ```
 
 To use the latest development version instead, add `Pkg.add(url = "https://github.com/carlodev/AirfoilGmsh.jl")`.
-AirfoilGmsh requires Julia 1.10 or later. Gmsh does not need to be installed. To open the `.geo` files in the Gmsh
+AirfoilGmsh requires Julia 1.12 or later. Gmsh does not need to be installed. To open the `.geo` files in the Gmsh
 GUI, use [Gmsh](https://gmsh.info) itself, or `gmsh_jll`: `using gmsh_jll; run(`$(gmsh_jll.gmsh()) file.geo`)`.
 
 ## Quick start
@@ -121,7 +121,7 @@ NACA 0012, NACA 0009, C-141A, E1098 and DU89.
 
 The default mesh is a C-mesh of transfinite blocks. A refinement band `H_levels` thick wraps the airfoil and runs
 along its wake to the outlet, with `N_levels` nodes across it, growing by `G` from the wall. The far-field blocks
-grow outward by the `Vertical` progression and downstream by the `Shear` one.
+grow outward by the `vertical` progression and downstream by the `shear` one.
 
 The band's edge is an arc of radius `H_levels` around the leading edge, then a straight line to `H_levels` above
 and below the trailing edge. A thick or cambered airfoil therefore needs a thicker band. `create_geofile` checks
@@ -129,10 +129,10 @@ that the band clears the airfoil and suggests a value if it does not. The defaul
 airfoil in `data/`.
 
 ```julia
-divs = DomainMeshDivisions(Inlet = DomainDivision(40, 1.0),        # around the leading edge (x < 0.07 chords)
-                           Vertical = DomainDivision(35, 1.12),    # band -> far field, growing outward
-                           Shear = DomainDivision(50, 1.08),       # along the wake, growing downstream
-                           Airfoil_Top = DomainDivision(100, 1.0), Airfoil_Bottom = DomainDivision(70, 1.0))
+divs = DomainMeshDivisions(inlet = DomainDivision(40, 1.0),        # around the leading edge (x < 0.07 chords)
+                           vertical = DomainDivision(35, 1.12),    # band -> far field, growing outward
+                           shear = DomainDivision(50, 1.08),       # along the wake, growing downstream
+                           airfoil_top = DomainDivision(100, 1.0), airfoil_bottom = DomainDivision(70, 1.0))
 create_geofile("naca4412.csv", divs, DomainInfo(dimension = 2, AoA = 4.0),
                BoundaryLayer(H_levels = 0.2, N_levels = 30, G = 1.12))
 ```
@@ -143,7 +143,7 @@ create_geofile("naca4412.csv", divs, DomainInfo(dimension = 2, AoA = 4.0),
 
 The inlet is a half circle of radius `C` by default; the limits are y = ±C and the outlet is x = L. With
 `inlet_shape = :straight` the far field is the rectangle [-C, L] × [-C, C]. Add `inlet_corner = (x, y)` for the
-rectangle [x, L] × [-y, y]. A blunt trailing edge gets one more block behind its base, with `Edge` nodes across it.
+rectangle [x, L] × [-y, y]. A blunt trailing edge gets one more block behind its base, with `edge` nodes across it.
 
 ```julia
 create_geofile("NACA6422.csv", divs, DomainInfo(dimension = 2, inlet_shape = :straight, inlet_corner = (-3.0, 2.0)),
@@ -154,12 +154,12 @@ create_geofile("NACA6422.csv", divs, DomainInfo(dimension = 2, inlet_shape = :st
 
 ### 3D: extruded over the span, periodic in z
 
-With `dimension = 3` the 2D mesh is extruded over the span `Hz` (in chords) in `Nz` layers. Quadrilaterals become
+With `dimension = 3` the 2D mesh is extruded over the span `Hz` (in chords) in `nz` layers. Quadrilaterals become
 hexahedra, and triangles become prisms split into tetrahedra. Each face at z = Hz is the periodic copy of its face at
 z = 0, so GridapGmsh glues the two (periodic in z), the usual set-up for wall-resolved LES of an airfoil section.
 
 ```julia
-create_geofile("E387.csv", DomainMeshDivisions(Nz = DomainDivision(8, 1.0)),
+create_geofile("E387.csv", DomainMeshDivisions(nz = DomainDivision(8, 1.0)),
                DomainInfo(dimension = 3, AoA = 6.0, Hz = 0.5, elements = :hex), BoundaryLayer())
 ```
 
@@ -178,7 +178,7 @@ and the rest of the domain is unstructured. `HybridSizes` sets the sizes, in cho
 On the leading edge no element turns through more than `curv_turn_deg` degrees, so the nodes cluster at the nose.
 
 ```julia
-create_geofile("sd7003s.csv", DomainMeshDivisions(Airfoil_Top = DomainDivision(120, 1.0), Airfoil_Bottom = DomainDivision(80, 1.0)),
+create_geofile("sd7003s.csv", DomainMeshDivisions(airfoil_top = DomainDivision(120, 1.0), airfoil_bottom = DomainDivision(80, 1.0)),
                DomainInfo(dimension = 2, AoA = 4.0, elements = :tri, hybrid = true),
                BoundaryLayer(H_levels = 0.02, N_levels = 15, G = 1.15),
                HybridSizes(farfield = 0.5, wake = 0.04, upstream = 0.08, upstream_length = 6.0, upstream_width = 0.4))
@@ -228,8 +228,8 @@ create_msh(geo; params = Dict("N_airfoil_top" => 400, "N_refinement" => 120), ou
 | Option | `.geo` parameter |
 |---|---|
 | `DomainInfo`: `AoA`, `C`, `L`, `inlet_corner`, `Hz` | `AoA`, `C`, `L`, `X_inlet` and `Y_limits`, `Hz` |
-| `DomainMeshDivisions`: `Airfoil_Top`, `Airfoil_Bottom`, `Edge`, `Inlet`, `Nz` | `N_airfoil_top`, `N_airfoil_bottom`, `N_edge`, `N_inlet`, `Nz` |
-| `DomainMeshDivisions`: `Vertical`, `Shear` (structured) | `N_vertical`, `P_vertical`, `N_shear`, `P_shear` |
+| `DomainMeshDivisions`: `airfoil_top`, `airfoil_bottom`, `edge`, `inlet`, `nz` | `N_airfoil_top`, `N_airfoil_bottom`, `N_edge`, `N_inlet`, `Nz` |
+| `DomainMeshDivisions`: `vertical`, `shear` (structured) | `N_vertical`, `P_vertical`, `N_shear`, `P_shear` |
 | `BoundaryLayer`: `H_levels`, `N_levels`, `G` | `Refinement_offset`, `N_refinement`, `P_refinement` |
 | `HybridSizes` (hybrid) | `Size_farfield`, `Size_wake`, `Wake_length`, `Wake_width`, `Size_upstream`, `Upstream_length`, `Upstream_width`, `Upstream_gap`, `Strip_length`, `Curv_turn_deg` |
 
@@ -270,7 +270,7 @@ airfoil with these tags as boundary conditions.
 
 ```julia
 bl = BoundaryLayer(2e5, 0.25)   # Re = 2e5, a band 0.25 chords thick
-# BoundaryLayer(H_levels = 0.2504, N_levels = 62.0, G = 1.1, Reynolds = 200000, h0 = 7.5e-5)  (rounded here)
+# BoundaryLayer(H_levels = 0.2504, N_levels = 62, G = 1.1, Reynolds = 200000.0, h0 = 7.5e-5)  (rounded here)
 ```
 
 The first cell is placed at y⁺ ≈ 1 (`first_cell_height(Re) = √74 Re^(-13/14)` chords). A growth ratio between 1.1
@@ -286,13 +286,13 @@ default `meshref = 1`:
 |---|---|---|
 | `DomainInfo` | `C = 8.0, L = 8.0` | `C = 8.0, L = 8.0` |
 | `BoundaryLayer` | `H_levels = 0.35, N_levels = 50, G = 1.15` | `H_levels = 0.02, N_levels = 29, G = 1.12` (first cell 1.05e-4) |
-| `Inlet` | `DomainDivision(25, 1.0)` | |
-| `Vertical` | `DomainDivision(20, 1.15)` | |
-| `Shear` | `DomainDivision(25, 1.1)` | |
-| `Airfoil_Top`, `Airfoil_Bottom` | `DomainDivision(60, 1.0)`, `DomainDivision(35, 1.0)` | spacing 0.005: the surface length from x = 0.07 to the trailing edge / 0.005 + 1 (188 for a NACA 0012) |
+| `inlet` | `DomainDivision(25, 1.0)` | |
+| `vertical` | `DomainDivision(20, 1.15)` | |
+| `shear` | `DomainDivision(25, 1.1)` | |
+| `airfoil_top`, `airfoil_bottom` | `DomainDivision(60, 1.0)`, `DomainDivision(35, 1.0)` | spacing 0.005: the surface length from x = 0.07 to the trailing edge / 0.005 + 1 (188 for a NACA 0012) |
 | `HybridSizes` | | `farfield = 0.5, wake = 0.03, wake_length = 2.0, wake_width = 0.3, curv_turn_deg = 5.0` |
 
-For `meshref ≠ 1`, multiply every node count except `Vertical`'s 20 by `meshref` (structured), or divide the
+For `meshref ≠ 1`, multiply every node count except `vertical`'s 20 by `meshref` (structured), or divide the
 spacing 0.005 and the sizes `farfield` and `wake` by it (unstructured); the boundary layer stays.
 
 With VMSAdjoint's NACA 0012 and Gmsh 4.15.2, the structured mesh has 11220 quadrilaterals in both, and the smallest
@@ -326,13 +326,13 @@ ENV["AIRFOILGMSH_GMSH"] = "C:/gmsh-4.15.1-Windows64/gmsh.exe"      # or export_c
 csv = write_airfoil_csv("naca4412.csv", naca4("4412")...)
 
 # 3D: hexahedra over a span of 0.2 chords
-geo = create_geofile(csv, DomainMeshDivisions(Nz = DomainDivision(8, 1.0)),
+geo = create_geofile(csv, DomainMeshDivisions(nz = DomainDivision(8, 1.0)),
                         DomainInfo(dimension = 3, AoA = 4.0, elements = :hex, Hz = 0.2),
                         BoundaryLayer(H_levels = 0.2, N_levels = 40, G = 1.12))
 export_cgns(create_msh(geo))                                        # -> naca4412_3D.cgns
 
 # 2D: the all-quad hybrid mesh, one cell thick
-geo = create_geofile(csv, DomainMeshDivisions(Nz = DomainDivision(1, 1.0)),
+geo = create_geofile(csv, DomainMeshDivisions(nz = DomainDivision(1, 1.0)),
                         DomainInfo(dimension = 3, AoA = 4.0, elements = :hex, Hz = 0.01,
                                    hybrid = true, bl_mesh = :structured),
                         BoundaryLayer(H_levels = 0.02, N_levels = 15, G = 1.15))
@@ -358,8 +358,8 @@ group before saving it as CGNS, then names the boundaries. The
 `AirfoilPoints` or an AirfoilTools design) and the option sets below, `HybridSizes` only for a hybrid mesh, and
 returns the path of the `.geo`: next to the CSV file, or in the current folder, unless `dir` and `name` say
 otherwise. A single option set also works, e.g. `create_geofile(csv, domain)`; the
-others keep their defaults. Each option set has a keyword constructor and a copy-with-changes constructor, e.g.
-`DomainInfo(info; AoA = 8.0)`.
+others keep their defaults. The option sets are immutable: each has a keyword constructor and a copy-with-changes
+constructor, e.g. `DomainInfo(info; AoA = 8.0)`.
 
 **`DomainInfo`**: the domain and the kind of mesh
 
@@ -381,12 +381,12 @@ others keep their defaults. Each option set has a keyword constructor and a copy
 
 | Field | Default | Curves |
 |---|---|---|
-| `Airfoil_Top`, `Airfoil_Bottom` | `(200, 1.0)`, `(50, 1.0)` | upper and lower surface, x = 0.07 chords to the trailing edge |
-| `Inlet` | `(30, 1.0)` | leading-edge spline (x < 0.07); in the structured mesh also the band arc and the inlet |
-| `Edge` | `(7, 1.0)` | base of a blunt trailing edge |
-| `Vertical` | `(30, 1.1)` | structured: band → far field, growing outward |
-| `Shear` | `(30, 1.2)` | structured: along the wake, growing downstream |
-| `Nz` | `(16, 1.0)` | layers across the span (3D) |
+| `airfoil_top`, `airfoil_bottom` | `(200, 1.0)`, `(50, 1.0)` | upper and lower surface, x = 0.07 chords to the trailing edge |
+| `inlet` | `(30, 1.0)` | leading-edge spline (x < 0.07); in the structured mesh also the band arc and the inlet |
+| `edge` | `(7, 1.0)` | base of a blunt trailing edge |
+| `vertical` | `(30, 1.1)` | structured: band → far field, growing outward |
+| `shear` | `(30, 1.2)` | structured: along the wake, growing downstream |
+| `nz` | `(16, 1.0)` | layers across the span (3D) |
 
 **`BoundaryLayer`**: `H_levels = 0.35` thick, `N_levels = 80` nodes across, growth `G = 1.12`. In the structured
 mesh it is the refinement band; in the hybrid mesh it is the wall layer, typically a few percent of the chord.
@@ -400,7 +400,7 @@ mesh it is the refinement band; in the hybrid mesh it is the wall layer, typical
 | `upstream`, `upstream_length`, `upstream_width` | `0.03`, `0.0`, `0.3` | the same for the upstream box (`upstream_length = 0` switches it off) |
 | `upstream_gap` | `0.5` | structured upstream strip: where it ends, ahead of the leading edge |
 | `strip_length` | `0.5` | structured band: length of its wake strip |
-| `curv_turn_deg` | `5.0` | largest turn of a leading-edge element, degrees (0: `Inlet` uniform nodes) |
+| `curv_turn_deg` | `5.0` | largest turn of a leading-edge element, degrees (0: `inlet` uniform nodes) |
 
 Every option is checked before anything is written. A clear `ArgumentError` names the option to change, for example
 when the band does not fit in the domain or the upstream strip cannot reach the inlet.
@@ -445,7 +445,10 @@ It also meshes structured and hybrid cases in 2D and 3D and loads every mesh in 
 
 Version 0.3 builds on AirfoilTools, which now reads the coordinates and finds the trailing and leading edge.
 `AirfoilParams` and the other airfoil-feature functions are gone, and the CST helpers are deprecated in favour of
-AirfoilTools' `CSTDesign`. See [NEWS.md](NEWS.md).
+AirfoilTools' `CSTDesign`. `create_geofile` returns only the path of the `.geo`. The options are immutable (copy
+them with changes: `DomainInfo(info; AoA = 8.0)`), and the node counts are in snake_case:
+`DomainMeshDivisions(airfoil_top = ..., inlet = ...)`. The old names still work, with a deprecation warning.
+See [NEWS.md](NEWS.md).
 
 ## Upgrading from 0.1
 
@@ -456,6 +459,18 @@ Version 0.2 is a rewrite. See [NEWS.md](NEWS.md) for the full list of changes. T
 - `create_msh` and `element_counts`;
 - `naca4`, `dat_to_csv` and `cst_fit`;
 - a much lighter dependency set: no Gridap, Plots or Optimization at load time.
+
+## Related packages
+
+- [AirfoilTools](https://github.com/carlodev/AirfoilTools.jl): the airfoil geometry AirfoilGmsh is built on
+  (coordinates, NACA airfoils, CST and other parametrizations).
+- [SegregatedVMSSolver](https://github.com/carlodev/SegregatedVMSSolver.jl): a flow solver on Gridap. Its boundary
+  conditions read the physical groups of AirfoilGmsh by name (`airfoil`, `inlet`, `outlet`, `limits`).
+- [VMSAdjoint](https://github.com/carlodev/VMSAdjoint.jl): adjoint-based shape optimization on SegregatedVMSSolver,
+  which meshes each design with AirfoilGmsh.
+
+SegregatedVMSSolver's README lists all of them
+([Ecosystem](https://github.com/carlodev/SegregatedVMSSolver.jl#ecosystem)).
 
 ## Acknowledgments
 

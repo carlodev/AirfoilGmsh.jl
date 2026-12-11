@@ -53,3 +53,15 @@ function increase_resolution_airfoil(filename::AbstractString, N::Integer; dz::R
     x, y, _ = selig(d.ap)
     return x, y, d.wl, d.wu
 end
+
+# The keywords of DomainMeshDivisions in 0.2, renamed to snake_case in 0.3
+const DIVISION_NAMES_0_2 = Dict(:Inlet => :inlet, :Vertical => :vertical, :Shear => :shear, :Airfoil_Top => :airfoil_top,
+                                :Airfoil_Bottom => :airfoil_bottom, :Edge => :edge, :Nz => :nz)
+
+"The keyword `k` of `DomainMeshDivisions`, renamed if it is a name of 0.2 (with a deprecation warning)."
+function renamed_division(k::Symbol)
+    new = get(DIVISION_NAMES_0_2, k, nothing)
+    new === nothing && return k
+    Base.depwarn("`DomainMeshDivisions($k = ...)` is deprecated: use `$new`", :DomainMeshDivisions)
+    return new
+end

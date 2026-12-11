@@ -84,10 +84,10 @@ A boundary face can be in one boundary only, so the airfoil is exported either a
 them), or as one boundary, `airfoil` (`side_groups = false`).
 
 For a 2D case, STAR-CCM+ expects a 3D mesh one cell thick, which it converts to 2D: mesh with
-`DomainInfo(dimension = 3, Hz = ...)` and `DomainMeshDivisions(Nz = DomainDivision(1, 1.0))`.
+`DomainInfo(dimension = 3, Hz = ...)` and `DomainMeshDivisions(nz = DomainDivision(1, 1.0))`.
 ```julia
 using AirfoilGmsh, HDF5
-geo = create_geofile("naca0012.csv", DomainMeshDivisions(Nz = DomainDivision(1, 1.0)),
+geo = create_geofile("naca0012.csv", DomainMeshDivisions(nz = DomainDivision(1, 1.0)),
                         DomainInfo(dimension = 3, elements = :hex, Hz = 0.01), BoundaryLayer())
 export_cgns(create_msh(geo); gmsh_exe = "C:/gmsh-4.15.1-Windows64/gmsh.exe")   # naca0012_3D.cgns
 ```

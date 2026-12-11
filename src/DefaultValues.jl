@@ -32,34 +32,52 @@ end
 
 `numdiv` nodes along a family of curves, with neighbouring elements growing by `progression` (1 is uniform).
 """
-mutable struct DomainDivision
+struct DomainDivision
     numdiv::Int64
     progression::Float64
 end
 
 """
-    DomainMeshDivisions(; Inlet, Vertical, Shear, Airfoil_Top, Airfoil_Bottom, Edge, Nz)
+    DomainMeshDivisions(; inlet, vertical, shear, airfoil_top, airfoil_bottom, edge, nz)
 
 Node counts (`DomainDivision`s). Used by both meshes:
-- `Airfoil_Top`, `Airfoil_Bottom`: the upper and lower surface, from x = 0.07 chords to the trailing edge
-- `Edge`: the base of a blunt trailing edge
-- `Nz`: element layers across the span, in 3D
-- `Inlet`: the leading-edge spline (x < 0.07 chords). In the structured mesh it sets the whole leading-edge
+- `airfoil_top`, `airfoil_bottom`: the upper and lower surface, from x = 0.07 chords to the trailing edge
+- `edge`: the base of a blunt trailing edge
+- `nz`: element layers across the span, in 3D
+- `inlet`: the leading-edge spline (x < 0.07 chords). In the structured mesh it sets the whole leading-edge
   block: also the arc of the refinement band around it, and the inlet. In the hybrid mesh it is used only
   with `HybridSizes(curv_turn_deg = 0)`.
 Used by the structured mesh only:
-- `Vertical`: from the refinement band out to the limits and the inlet, growing by its progression
-- `Shear`: along the wake, from the trailing edge to the outlet, growing by its progression
-Only the `Vertical` and `Shear` progressions are used; the other curves have uniform nodes.
+- `vertical`: from the refinement band out to the limits and the inlet, growing by its progression
+- `shear`: along the wake, from the trailing edge to the outlet, growing by its progression
+Only the `vertical` and `shear` progressions are used; the other curves have uniform nodes.
+
+The names of AirfoilGmsh 0.2 (`Inlet`, `Airfoil_Top`, ...) still work, with a deprecation warning.
 """
-Base.@kwdef mutable struct DomainMeshDivisions
-    Inlet::DomainDivision = DomainDivision(30, 1.0)
-    Vertical::DomainDivision = DomainDivision(30, 1.1)
-    Shear::DomainDivision = DomainDivision(30, 1.2)
-    Airfoil_Top::DomainDivision = DomainDivision(200, 1.0)
-    Airfoil_Bottom::DomainDivision = DomainDivision(50, 1.0)
-    Edge::DomainDivision = DomainDivision(7, 1.0)
-    Nz::DomainDivision = DomainDivision(16, 1.0)
+struct DomainMeshDivisions
+    inlet::DomainDivision
+    vertical::DomainDivision
+    shear::DomainDivision
+    airfoil_top::DomainDivision
+    airfoil_bottom::DomainDivision
+    edge::DomainDivision
+    nz::DomainDivision
+end
+
+const DIVISION_DEFAULTS = (inlet = DomainDivision(30, 1.0), vertical = DomainDivision(30, 1.1),
+                           shear = DomainDivision(30, 1.2), airfoil_top = DomainDivision(200, 1.0),
+                           airfoil_bottom = DomainDivision(50, 1.0), edge = DomainDivision(7, 1.0),
+                           nz = DomainDivision(16, 1.0))
+
+function DomainMeshDivisions(; kw...)
+    d = Dict{Symbol,Any}(pairs(DIVISION_DEFAULTS))
+    for (k, v) in kw
+        k = renamed_division(k)   # the names of 0.2, deprecated
+        haskey(d, k) || throw(ArgumentError("DomainMeshDivisions has no option `$k`: the options are " *
+                                            join(keys(DIVISION_DEFAULTS), ", ")))
+        d[k] = v
+    end
+    return DomainMeshDivisions((d[f] for f in fieldnames(DomainMeshDivisions))...)
 end
 
 """
@@ -84,7 +102,7 @@ The domain and the kind of mesh.
 - `upstream_mesh` (hybrid only): `:unstructured`, or `:structured`, a transfinite strip in the upstream box from
   the inlet towards the leading edge (fused with the band when `bl_mesh = :structured`)
 """
-Base.@kwdef mutable struct DomainInfo
+Base.@kwdef struct DomainInfo
     AoA::Float64 = 0.0
     chord::Float64 = 1.0
     C::Float64 = 6.0*chord
@@ -133,14 +151,14 @@ Element sizes for the hybrid mesh (`DomainInfo(hybrid = true)`), in chord length
 - `curv_turn_deg`: largest angle, in degrees, through which one airfoil surface element on the
   leading-edge spline (x < 0.07 chords) may turn, as in VMSAdjoint. Nodes cluster at the nose, where
   the curvature is highest, and towards the ends of the spline the spacing blends into the
-  `Airfoil_Top` and `Airfoil_Bottom` spacing. The node count follows from the angle, so `Inlet` is
-  not used. 0 switches it off: `Inlet` nodes, uniformly spaced.
+  `airfoil_top` and `airfoil_bottom` spacing. The node count follows from the angle, so `inlet` is
+  not used. 0 switches it off: `inlet` nodes, uniformly spaced.
 
 In the .geo every size the mesh uses is a GUI parameter (`Size_farfield`, `Upstream_gap`, `Strip_length`, ...).
 The node counts of the structured band and strips are computed by AirfoilGmsh, though: changing `Strip_length`,
 `Upstream_gap`, `Curv_turn_deg` or the box there moves the geometry but does not update them.
 """
-Base.@kwdef mutable struct HybridSizes
+Base.@kwdef struct HybridSizes
     farfield::Float64 = 0.5
     wake::Float64 = 0.03
     wake_length::Float64 = 2.0
@@ -165,15 +183,16 @@ mesh it is the boundary layer (field or band), a few percent of the chord. `Reyn
 `create_geofile`: they record the values a `BoundaryLayer` was sized from, see `BoundaryLayer(Re, H)` and
 [`boundary_layer_characteristics`](@ref).
 """
-Base.@kwdef mutable struct BoundaryLayer
+Base.@kwdef struct BoundaryLayer
     H_levels::Float64 = 0.35
-    N_levels::Float64 = 80
-    G::Real = 1.12
-    Reynolds::Int64 = 1e6
+    N_levels::Int64 = 80
+    G::Float64 = 1.12
+    Reynolds::Float64 = 1e6
     h0::Float64 = 1e-4
 end
 
-# A copy with some options changed, e.g. DomainInfo(info; AoA = 8.0); the options print as their keyword constructors
+# The options are immutable: a copy with some options changed is e.g. DomainInfo(info; AoA = 8.0). They print as
+# their keyword constructors.
 for T in (:DomainMeshDivisions, :DomainInfo, :HybridSizes, :BoundaryLayer)
     @eval $T(x::$T; changes...) = $T(; (f => getfield(x, f) for f in fieldnames($T))..., changes...)
     @eval function Base.show(io::IO, x::$T)

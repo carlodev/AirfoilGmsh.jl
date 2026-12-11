@@ -253,7 +253,7 @@ function band_plan(m::MeshSetup, geom; fuse = nothing)
     H = bl.H_levels
     # with quads every curve of the unstructured surface needs an even number of edges (full-quad), the
     # strip cap included, so N_refinement is raised to an odd count there, as the airfoil node counts are
-    N_ref = quad ? 2 * fld(round(Int, bl.N_levels), 2) + 1 : round(Int, bl.N_levels)
+    N_ref = quad ? 2 * fld(bl.N_levels, 2) + 1 : bl.N_levels
     P = a.P
     num = a.num
     te, le = a.te, a.le_spline
@@ -270,8 +270,8 @@ function band_plan(m::MeshSetup, geom; fuse = nothing)
 
     # Spacing on the upper and lower splines (odd node counts for quads, as nodes() writes them)
     odd(n) = quad ? 2 * fld(n, 2) + 1 : n
-    h_top = geom.L_top / (odd(divs.Airfoil_Top.numdiv) - 1)
-    h_bot = geom.L_bot / (odd(divs.Airfoil_Bottom.numdiv) - 1)
+    h_top = geom.L_top / (odd(divs.airfoil_top.numdiv) - 1)
+    h_bot = geom.L_bot / (odd(divs.airfoil_bottom.numdiv) - 1)
 
     # Leading-edge halves: geometric from the nose, curv_turn_deg as in VMSAdjoint (or N_inlet uniform nodes)
     θ = deg2rad(sizes.curv_turn_deg)
@@ -288,7 +288,7 @@ function band_plan(m::MeshSetup, geom; fuse = nothing)
             fit === nothing || ((nB, qB) = fit)
         end
     else
-        nt = max(2, divs.Inlet.numdiv - 1)
+        nt = max(2, divs.inlet.numdiv - 1)
         nA = max(1, round(Int, nt * geom.sA[end] / (geom.sA[end] + geom.sB[end])))
         nB = max(1, nt - nA)
         quad && isodd(nA) && (nA += 1)
@@ -322,7 +322,7 @@ function band_plan(m::MeshSetup, geom; fuse = nothing)
     x_TE, y_TE = rx(x_te, y_te), ry(x_te, y_te)
     ℓ = sizes.strip_length * chord
     h_strip = min(h_top, h_bot)                      # along the strip, and across its cap
-    N_edge = odd(divs.Edge.numdiv)
+    N_edge = odd(divs.edge.numdiv)
     W = (N_ref - 1) * h_strip                        # height of a band block at the cap
     W_mid = sharp ? 0.0 : (N_edge - 1) * h_strip     # height of the block behind a blunt base
     if W_mid / 2 + W > sizes.wake_width * chord

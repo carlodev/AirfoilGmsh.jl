@@ -19,7 +19,7 @@ csv = write_airfoil_csv(joinpath(out, "naca0012.csv"), naca4("0012")...)
 #    Gridap exports QUAD, TRI, HEX and TETRA too: with both packages loaded use the symbols :quad, :tri, :hex, :tetra
 #    (or AirfoilGmsh.QUAD()).
 info = DomainInfo(dimension = 2, AoA = 4.0, elements = :quad)
-divs = DomainMeshDivisions(Airfoil_Top = DomainDivision(120, 1.0), Airfoil_Bottom = DomainDivision(120, 1.0))
+divs = DomainMeshDivisions(airfoil_top = DomainDivision(120, 1.0), airfoil_bottom = DomainDivision(120, 1.0))
 geo = create_geofile(csv, divs, info, BoundaryLayer())            # -> output/naca0012_2D.geo
 
 # 3. Mesh it with the Gmsh library that comes with the package.

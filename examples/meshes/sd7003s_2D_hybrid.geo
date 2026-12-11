@@ -12,7 +12,7 @@ Y_limits = DefineNumber[ 2.0, Name "Parameters/Y_limits" ];   // limits y = ±Y_
 N_airfoil_top = DefineNumber[ 60, Name "Parameters/N_airfoil_top" ];   // nodes on the upper surface, x = 0.07 to the trailing edge
 N_airfoil_bottom = DefineNumber[ 40, Name "Parameters/N_airfoil_bottom" ];   // nodes on the lower surface
 Refinement_offset = DefineNumber[ 0.02, Name "Parameters/Refinement_offset" ];   // boundary-layer thickness
-N_refinement = DefineNumber[ 10.0, Name "Parameters/N_refinement" ];   // nodes across it
+N_refinement = DefineNumber[ 10, Name "Parameters/N_refinement" ];   // nodes across it
 P_refinement = DefineNumber[ 1.2, Name "Parameters/P_refinement" ];   // growth ratio across it, from the wall
 Size_farfield = DefineNumber[ 0.8, Name "Parameters/Size_farfield" ];   // element size away from the airfoil and the boxes
 Size_wake = DefineNumber[ 0.08, Name "Parameters/Size_wake" ];   // element size in the wake box
@@ -87,6 +87,22 @@ Point(59) = {(0.98718)*Cos(AoA) + (0.00037)*Sin(AoA), -(0.98718)*Sin(AoA) + (0.0
 Spline(1) = {1:26};
 Spline(2) = {26:37};
 Spline(3) = {37:59, 1};
+// The leading-edge spline, split at the leading edge (point 32): le_top from point 26, le_bottom to point 37
+af_le[] = BooleanFragments{ Curve{2}; Delete; }{ Point{32}; Delete; };
+af_b[] = Abs(Boundary{ Curve{af_le[0]}; });
+If (af_b[0] == 26 || af_b[1] == 26)
+  le_top = af_le[0]; le_bottom = af_le[1];
+Else
+  le_top = af_le[1]; le_bottom = af_le[0];
+EndIf
+af_b[] = Abs(Boundary{ Curve{le_top}; });
+If (af_b[0] != 26)
+  le_top = -le_top;
+EndIf
+af_b[] = Abs(Boundary{ Curve{le_bottom}; });
+If (af_b[0] != 32)
+  le_bottom = -le_bottom;
+EndIf
 x_TE = (1.0)*Cos(AoA) + (0.0)*Sin(AoA);
 y_TE = -(1.0)*Sin(AoA) + (0.0)*Cos(AoA);
 x_LE = (0.00025)*Cos(AoA) + (-0.00186)*Sin(AoA);
@@ -103,17 +119,17 @@ Point(62) = {L, Y_limits, 0};
 Point(63) = {L, -Y_limits, 0};
 Point(64) = {X_inlet, y_up_bot, 0};
 Point(65) = {X_inlet, y_up_top, 0};
-Line(4) = {61, 64};
-Line(5) = {64, 65};
-Line(6) = {65, 60};
-Line(7) = {60, 62};
-Line(8) = {62, 63};
-Line(9) = {63, 61};
+Line(6) = {61, 64};
+Line(7) = {64, 65};
+Line(8) = {65, 60};
+Line(9) = {60, 62};
+Line(10) = {62, 63};
+Line(11) = {63, 61};
 Point(66) = {x_up_cap, y_up_bot, 0};
 Point(67) = {x_up_cap, y_up_top, 0};
-Line(10) = {64, 66};
-Line(11) = {65, 67};
-Line(12) = {66, 67};
+Line(12) = {64, 66};
+Line(13) = {65, 67};
+Line(14) = {66, 67};
 
 // ---- Structured boundary layer
 // A band of thickness Refinement_offset around the airfoil (transfinite, N_refinement nodes across growing by
@@ -122,21 +138,6 @@ Line(12) = {66, 67};
 // below are computed by AirfoilGmsh: changing Strip_length or the airfoil nodes in the GUI does not update them.
 // Leading edge, split at the nose: 26 + 24 elements, 0.000232 at the nose (5.0
 // degrees per element at most); wake strip: 34 elements
-band_le[] = BooleanFragments{ Curve{2}; Delete; }{ Point{32}; Delete; };
-band_b[] = Abs(Boundary{ Curve{band_le[0]}; });
-If (band_b[0] == 26 || band_b[1] == 26)
-  le_A = band_le[0]; le_B = band_le[1];
-Else
-  le_A = band_le[1]; le_B = band_le[0];
-EndIf
-band_b[] = Abs(Boundary{ Curve{le_A}; });
-If (band_b[0] != 26)
-  le_A = -le_A;
-EndIf
-band_b[] = Abs(Boundary{ Curve{le_B}; });
-If (band_b[0] != 32)
-  le_B = -le_B;
-EndIf
 Point(68) = {(0.99681 + Refinement_offset*(0.09990690810835205))*Cos(AoA) + (0.00031 + Refinement_offset*(0.9949967887949334))*Sin(AoA), -(0.99681 + Refinement_offset*(0.09990690810835205))*Sin(AoA) + (0.00031 + Refinement_offset*(0.9949967887949334))*Cos(AoA), 0};
 Point(69) = {(0.98745 + Refinement_offset*(0.11308788108932642))*Cos(AoA) + (0.00132 + Refinement_offset*(0.993584989394831))*Sin(AoA), -(0.98745 + Refinement_offset*(0.11308788108932642))*Sin(AoA) + (0.00132 + Refinement_offset*(0.993584989394831))*Cos(AoA), 0};
 Point(70) = {(0.97235 + Refinement_offset*(0.11819269499885006))*Cos(AoA) + (0.0031 + Refinement_offset*(0.9929906781279011))*Sin(AoA), -(0.97235 + Refinement_offset*(0.11819269499885006))*Sin(AoA) + (0.0031 + Refinement_offset*(0.9929906781279011))*Cos(AoA), 0};
@@ -216,13 +217,13 @@ Line(27) = {1, 129};
 Line(28) = {127, 130};
 Line(29) = {129, 128};
 Line(30) = {129, 130};
-loop1 = newcl; Curve Loop(loop1) = {4, 10, -25, 23, 28, -30, 29, -26, 20, 24, -11, 6, 7, 8, 9};
+loop1 = newcl; Curve Loop(loop1) = {6, 12, -25, 23, 28, -30, 29, -26, 20, 24, -13, 8, 9, 10, 11};
 Plane Surface(1) = {loop1};
 loop1 = newcl; Curve Loop(loop1) = {1, 15, -20, -18};
 Plane Surface(2) = {loop1};
-loop1 = newcl; Curve Loop(loop1) = {le_A, 16, -21, -15};
+loop1 = newcl; Curve Loop(loop1) = {le_top, 16, -21, -15};
 Plane Surface(3) = {loop1};
-loop1 = newcl; Curve Loop(loop1) = {le_B, 17, -22, -16};
+loop1 = newcl; Curve Loop(loop1) = {le_bottom, 17, -22, -16};
 Plane Surface(4) = {loop1};
 loop1 = newcl; Curve Loop(loop1) = {3, 19, -23, -17};
 Plane Surface(5) = {loop1};
@@ -230,13 +231,13 @@ loop1 = newcl; Curve Loop(loop1) = {27, 29, -26, -18};
 Plane Surface(6) = {loop1};
 loop1 = newcl; Curve Loop(loop1) = {27, 30, -28, -19};
 Plane Surface(7) = {loop1};
-loop1 = newcl; Curve Loop(loop1) = {12, -24, 21, 22, 25};
+loop1 = newcl; Curve Loop(loop1) = {14, -24, 21, 22, 25};
 Plane Surface(8) = {loop1};
 Transfinite Curve {15, 16, 17, 18, 19} = (2*Floor((N_refinement)/2) + 1) Using Progression P_refinement;
 Transfinite Curve {20} = (2*Floor((N_airfoil_top)/2) + 1) Using Progression 1;
 Transfinite Curve {23} = (2*Floor((N_airfoil_bottom)/2) + 1) Using Progression 1;
-Transfinite Curve {le_A, 21} = 27 Using Progression 0.8503401360544218;
-Transfinite Curve {le_B, 22} = 25 Using Progression 1.1892989698591128;
+Transfinite Curve {le_top, 21} = 27 Using Progression 0.8503401360544218;
+Transfinite Curve {le_bottom, 22} = 25 Using Progression 1.1892989698591128;
 Transfinite Curve {26, 27, 28} = 35 Using Progression 1.0;
 Transfinite Curve {29} = (2*Floor((N_refinement)/2) + 1) Using Progression 1;
 Transfinite Curve {30} = (2*Floor((N_refinement)/2) + 1) Using Progression 1;
@@ -253,10 +254,10 @@ Transfinite Surface {8} = {66, 67, 92, 103};
 
 // ---- Structured upstream strip
 // 32 elements along, 50 across
-loop1 = newcl; Curve Loop(loop1) = {5, 11, -12, -10};
+loop1 = newcl; Curve Loop(loop1) = {7, 13, -14, -12};
 Plane Surface(9) = {loop1};
-Transfinite Curve {10, 11} = 33 Using Progression 1;
-Transfinite Curve {5, 12} = 51 Using Progression 1;
+Transfinite Curve {12, 13} = 33 Using Progression 1;
+Transfinite Curve {7, 14} = 51 Using Progression 1;
 Transfinite Surface {9};
 
 // ---- Node distributions
@@ -264,8 +265,8 @@ Transfinite Surface {9};
 // transfinite curve gets an odd number of nodes (Gmsh already does it for the free curves)
 Transfinite Curve {1} = (2*Floor((N_airfoil_top)/2) + 1) Using Progression 1;
 Transfinite Curve {3} = (2*Floor((N_airfoil_bottom)/2) + 1) Using Progression 1;
-Transfinite Curve {4} = 7 Using Progression 0.6627341534367575;
-Transfinite Curve {6} = 7 Using Progression 1.5098267733008095;
+Transfinite Curve {6} = 7 Using Progression 0.6627341534367575;
+Transfinite Curve {8} = 7 Using Progression 1.5098267733008095;
 
 // ---- Size fields
 // Wake box: from the trailing edge Wake_length chords downstream, ±Wake_width across
@@ -290,7 +291,7 @@ Field[2].Thickness = Upstream_width*chord;
 // Away from the edges of the structured blocks the unstructured mesh grows from their spacing by 0.2 per unit
 // length (about 1.2 per element) up to Size_farfield
 Field[3] = Extend;
-Field[3].CurvesList = {23, 28, 30, 29, 26, 20, 24, 25, 10, 11};
+Field[3].CurvesList = {23, 28, 30, 29, 26, 20, 24, 25, 12, 13};
 Field[3].SizeMax = Size_farfield*chord;
 Field[3].DistMax = Size_farfield*chord/0.2;
 Field[3].Power = 1;
@@ -308,7 +309,7 @@ Recombine Surface {1, 2, 3, 4, 5, 6, 7, 8, 9};
 // The boundary curves are sorted by bounding box: inside the box of the airfoil curves is the airfoil,
 // at x = L the outlet, at y = ±Y_limits the limits, and the rest is the inlet
 bnd_tol = 1e-3*chord;
-bnd_af[] = {1, Abs(le_A), Abs(le_B), 3};
+bnd_af[] = {1, Abs(le_top), Abs(le_bottom), 3};
 bnd_box[] = BoundingBox Curve{Abs(bnd_af[0])};
 For bnd_i In {1:#bnd_af[]-1}
   bnd_bb[] = BoundingBox Curve{Abs(bnd_af[bnd_i])};
@@ -370,3 +371,8 @@ Physical Curve("outlet", 3) = {bnd_c_outlet[]};
 If (#bnd_p_outlet[] > 0)
   Physical Point("outlet", 3) = {bnd_p_outlet[]};
 EndIf
+// The sides of the airfoil: in airfoil too, split at the leading edge (the LE point is in both)
+Physical Curve("airfoil_top", 7) = {1, Abs(le_top)};
+Physical Point("airfoil_top", 7) = {Unique(Abs(Boundary{ Curve{1, Abs(le_top)}; }))};
+Physical Curve("airfoil_bottom", 8) = {Abs(le_bottom), 3};
+Physical Point("airfoil_bottom", 8) = {Unique(Abs(Boundary{ Curve{Abs(le_bottom), 3}; }))};

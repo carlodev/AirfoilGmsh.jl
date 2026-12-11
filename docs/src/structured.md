@@ -16,12 +16,12 @@ tetrahedra.
 
 | Field | Curves | Progression |
 |---|---|---|
-| `Airfoil_Top`, `Airfoil_Bottom` | upper and lower surface, from x = 0.07 chords to the trailing edge | – |
-| `Inlet` | the leading-edge spline (x < 0.07), the band arc around it and the inlet arc | – |
-| `Edge` | across a blunt trailing edge | – |
-| `Vertical` | from the refinement band out to the far field | growing outward |
-| `Shear` | along the wake, from the trailing edge to the outlet | growing downstream |
-| `Nz` | layers across the span (3D) | – |
+| `airfoil_top`, `airfoil_bottom` | upper and lower surface, from x = 0.07 chords to the trailing edge | – |
+| `inlet` | the leading-edge spline (x < 0.07), the band arc around it and the inlet arc | – |
+| `edge` | across a blunt trailing edge | – |
+| `vertical` | from the refinement band out to the far field | growing outward |
+| `shear` | along the wake, from the trailing edge to the outlet | growing downstream |
+| `nz` | layers across the span (3D) | – |
 
 The refinement band is set by [`BoundaryLayer`](@ref):
 - it is `H_levels` thick (in chords);
@@ -36,11 +36,11 @@ from -10° to 15°.
 
 ```julia
 divs = DomainMeshDivisions(
-    Inlet          = DomainDivision(40, 1.0),
-    Vertical       = DomainDivision(35, 1.12),
-    Shear          = DomainDivision(50, 1.08),
-    Airfoil_Top    = DomainDivision(100, 1.0),
-    Airfoil_Bottom = DomainDivision(70, 1.0),
+    inlet          = DomainDivision(40, 1.0),
+    vertical       = DomainDivision(35, 1.12),
+    shear          = DomainDivision(50, 1.08),
+    airfoil_top    = DomainDivision(100, 1.0),
+    airfoil_bottom = DomainDivision(70, 1.0),
 )
 bl = BoundaryLayer(H_levels = 0.2, N_levels = 30, G = 1.12)
 geo = create_geofile("naca4412.csv", divs, DomainInfo(dimension = 2, AoA = 4.0), bl)
@@ -61,7 +61,7 @@ top inlet corner, for the rectangle [x, L] × [-y, y].
 ## Blunt trailing edges
 
 When the airfoil has two points at x = chord, the trailing edge is blunt. A block behind its base carries the band
-down the wake, with `Edge` nodes across it.
+down the wake, with `edge` nodes across it.
 
 ```julia
 info = DomainInfo(dimension = 2, inlet_shape = :straight, inlet_corner = (-3.0, 2.0))
@@ -72,12 +72,12 @@ create_geofile("NACA6422.csv", divs, info, BoundaryLayer(H_levels = 0.3, N_level
 
 ## 3D: extruded over the span, periodic in z
 
-With `dimension = 3` the 2D mesh is extruded over the span `Hz` (in chords) in `Nz` layers. Quadrilaterals become
+With `dimension = 3` the 2D mesh is extruded over the span `Hz` (in chords) in `nz` layers. Quadrilaterals become
 hexahedra, and triangles become prisms split into tetrahedra. Each face at z = Hz is the periodic copy of its face
 at z = 0, so GridapGmsh glues the two and the model is periodic in z.
 
 ```julia
-create_geofile("E387.csv", DomainMeshDivisions(Nz = DomainDivision(8, 1.0)),
+create_geofile("E387.csv", DomainMeshDivisions(nz = DomainDivision(8, 1.0)),
                DomainInfo(dimension = 3, AoA = 6.0, Hz = 0.5, elements = :hex), BoundaryLayer())
 ```
 

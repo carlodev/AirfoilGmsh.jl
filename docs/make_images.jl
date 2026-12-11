@@ -105,21 +105,21 @@ save(p, name) = (savefig(p, joinpath(ASSETS, name)); println("wrote ", name, " (
 # ---- the meshes, with the options of the README
 
 # Structured C-mesh, NACA 4412 at 4°
-divs = DomainMeshDivisions(Inlet = DomainDivision(40, 1.0), Vertical = DomainDivision(35, 1.12), Shear = DomainDivision(50, 1.08),
-                           Airfoil_Top = DomainDivision(100, 1.0), Airfoil_Bottom = DomainDivision(70, 1.0))
+divs = DomainMeshDivisions(inlet = DomainDivision(40, 1.0), vertical = DomainDivision(35, 1.12), shear = DomainDivision(50, 1.08),
+                           airfoil_top = DomainDivision(100, 1.0), airfoil_bottom = DomainDivision(70, 1.0))
 geo = create_geofile(naca("4412"), divs, DomainInfo(dimension = 2, AoA = 4.0), BoundaryLayer(H_levels = 0.2, N_levels = 30, G = 1.12))
 structured = mesh_lines(create_msh(geo))
 
 # Structured, straight inlet, blunt trailing edge
-divs_b = DomainMeshDivisions(Inlet = DomainDivision(60, 1.0), Vertical = DomainDivision(30, 1.12), Shear = DomainDivision(40, 1.08),
-                             Airfoil_Top = DomainDivision(100, 1.0), Airfoil_Bottom = DomainDivision(70, 1.0), Edge = DomainDivision(9, 1.0))
+divs_b = DomainMeshDivisions(inlet = DomainDivision(60, 1.0), vertical = DomainDivision(30, 1.12), shear = DomainDivision(40, 1.08),
+                             airfoil_top = DomainDivision(100, 1.0), airfoil_bottom = DomainDivision(70, 1.0), edge = DomainDivision(9, 1.0))
 geo = create_geofile(airfoil("NACA6422"), divs_b,
                         DomainInfo(dimension = 2, inlet_shape = :straight, inlet_corner = (-3.0, 2.0)),
                         BoundaryLayer(H_levels = 0.3, N_levels = 30, G = 1.12))
 straight = mesh_lines(create_msh(geo))
 
 # Hybrid: Gmsh boundary-layer field, triangles, upstream box to the curved inlet
-hdivs = DomainMeshDivisions(Airfoil_Top = DomainDivision(120, 1.0), Airfoil_Bottom = DomainDivision(80, 1.0))
+hdivs = DomainMeshDivisions(airfoil_top = DomainDivision(120, 1.0), airfoil_bottom = DomainDivision(80, 1.0))
 geo = create_geofile(airfoil("sd7003s"), hdivs, DomainInfo(dimension = 2, AoA = 4.0, elements = TRI(), hybrid = true),
                         BoundaryLayer(H_levels = 0.02, N_levels = 15, G = 1.15),
                         HybridSizes(farfield = 0.5, wake = 0.04, upstream = 0.08, upstream_length = 6.0, upstream_width = 0.4))
@@ -169,8 +169,8 @@ save(plot(panel(structured, hero; title = "structured C-mesh"),
      "hero.png")
 
 # ---- 3D: the structured hexahedral mesh, periodic in z, seen at an angle
-divs3 = DomainMeshDivisions(Inlet = DomainDivision(30, 1.0), Vertical = DomainDivision(25, 1.15), Shear = DomainDivision(30, 1.1),
-                            Airfoil_Top = DomainDivision(60, 1.0), Airfoil_Bottom = DomainDivision(40, 1.0), Nz = DomainDivision(8, 1.0))
+divs3 = DomainMeshDivisions(inlet = DomainDivision(30, 1.0), vertical = DomainDivision(25, 1.15), shear = DomainDivision(30, 1.1),
+                            airfoil_top = DomainDivision(60, 1.0), airfoil_bottom = DomainDivision(40, 1.0), nz = DomainDivision(8, 1.0))
 geo = create_geofile(airfoil("E387"), divs3, DomainInfo(dimension = 3, AoA = 6.0, Hz = 0.5, elements = HEX()),
                         BoundaryLayer(H_levels = 0.2, N_levels = 20, G = 1.12))
 msh3 = create_msh(geo)

@@ -19,9 +19,9 @@ cgns_children(g, l) = sort([k for k in keys(g) if g[k] isa HDF5.Group && haskey(
                             read(attributes(g[k])["label"]) == l])
 cgns_chars(g) = String(UInt8.(read(g[" data"])))
 
-const EXPORT_DIVS = DomainMeshDivisions(Inlet = DomainDivision(10, 1.0), Vertical = DomainDivision(8, 1.2),
-                                        Shear = DomainDivision(8, 1.2), Airfoil_Top = DomainDivision(15, 1.0),
-                                        Airfoil_Bottom = DomainDivision(15, 1.0), Nz = DomainDivision(1, 1.0))
+const EXPORT_DIVS = DomainMeshDivisions(inlet = DomainDivision(10, 1.0), vertical = DomainDivision(8, 1.2),
+                                        shear = DomainDivision(8, 1.2), airfoil_top = DomainDivision(15, 1.0),
+                                        airfoil_bottom = DomainDivision(15, 1.0), nz = DomainDivision(1, 1.0))
 const EXPORT_BL = BoundaryLayer(H_levels = 0.35, N_levels = 6, G = 1.2)
 
 mktempdir() do dir

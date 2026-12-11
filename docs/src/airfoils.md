@@ -35,7 +35,7 @@ The leading edge must be at the origin and the trailing edge at x = chord. The c
 `DomainInfo(chord = ...)` within 1 %.
 
 The mesh splits the outline at the two points nearest to x = 0.07 chords, one on each surface. Between them, the
-**leading-edge spline** gets its own node count (`Inlet` in [`DomainMeshDivisions`](@ref)). It is split again at the
+**leading-edge spline** gets its own node count (`inlet` in [`DomainMeshDivisions`](@ref)). It is split again at the
 leading edge, which separates the physical groups `airfoil_top` and `airfoil_bottom`: the upper and the lower surface
 are those of `AirfoilPoints`, on every mesh.
 

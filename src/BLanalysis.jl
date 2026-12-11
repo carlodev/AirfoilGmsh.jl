@@ -75,5 +75,5 @@ bl = BoundaryLayer(2e5, 0.05)   # a 0.05-chord band for Re = 2e5
 """
 function BoundaryLayer(Re::Real, H::Real; chord::Real = 1.0, h0::Real = first_cell_height(Re, chord))
     H_levels, N, G, h0 = boundary_layer_characteristics(Re, H, h0, chord)
-    return BoundaryLayer(H_levels = H_levels, N_levels = N + 1, G = G, Reynolds = round(Int, Re), h0 = h0)
+    return BoundaryLayer(H_levels = H_levels, N_levels = N + 1, G = G, Reynolds = Re, h0 = h0)
 end

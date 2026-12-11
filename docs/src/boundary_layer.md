@@ -10,7 +10,7 @@
 
 ```julia
 bl = BoundaryLayer(2e5, 0.25)
-# BoundaryLayer(H_levels = 0.2504, N_levels = 62.0, G = 1.1, Reynolds = 200000, h0 = 7.5e-5)  (rounded here)
+# BoundaryLayer(H_levels = 0.2504, N_levels = 62, G = 1.1, Reynolds = 200000.0, h0 = 7.5e-5)  (rounded here)
 create_geofile("naca4412.csv", DomainMeshDivisions(), DomainInfo(dimension = 2), bl)
 ```
 

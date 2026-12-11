@@ -42,7 +42,7 @@ reads and writes the coordinates, finds the trailing and leading edge, and holds
   on the leading edge. With `HybridSizes(curv_turn_deg = 0)` the hybrid mesh does the same (each half rounded to an
   odd count for quadrilaterals). The structured band of the hybrid mesh is split at the leading edge of AirfoilTools
   (before: the point of the spline with the smallest x, the same point for every airfoil in `data/`).
-  `DomainMeshDivisions(Inlet = ...)` needs at least 3 nodes where it is used.
+  `DomainMeshDivisions(inlet = ...)` needs at least 3 nodes where it is used.
 - `read_airfoil`, `write_airfoil_csv`, `dat_to_csv`, `from_url_to_csv`, `naca4` and `cst_fit` are AirfoilTools'
   functions, re-exported, so scripts that use them keep working. `write_airfoil_csv(filename, ap)` also writes an
   `AirfoilPoints`.
@@ -68,8 +68,18 @@ reads and writes the coordinates, finds the trailing and leading edge, and holds
   `chord(ap)`. The mesh uses an internal `GeoAirfoil`.
 - Removed `get_airfoil_coordinates` and `get_airfoil_coordinates_`. Use `AirfoilPoints(read_airfoil(file)...)`:
   its fields `xu`, `yu`, `xl`, `yl` are the two surfaces, from the leading edge.
+- **The options are immutable**: `DomainInfo`, `DomainMeshDivisions`, `DomainDivision`, `BoundaryLayer` and
+  `HybridSizes`. Instead of `info.AoA = 8.0`, make a copy with changes: `info = DomainInfo(info; AoA = 8.0)`.
+- **`DomainMeshDivisions` fields in snake_case**: `inlet`, `vertical`, `shear`, `airfoil_top`, `airfoil_bottom`,
+  `edge`, `nz` (were `Inlet`, `Vertical`, `Shear`, `Airfoil_Top`, `Airfoil_Bottom`, `Edge`, `Nz`). The old keywords
+  still work, with a deprecation warning; reading a field needs the new name (`divs.airfoil_top`). An unknown
+  keyword is an `ArgumentError`. The `.geo` parameters keep their names (`N_airfoil_top`, `Nz`, ...).
+- `BoundaryLayer`: `N_levels` (a number of nodes) is an `Int`, `G` and `Reynolds` are `Float64`s.
+  `BoundaryLayer(N_levels = 40.5)` is an error.
 
 ### Deprecated
+
+- The keywords of `DomainMeshDivisions` in 0.2 (`Inlet`, `Airfoil_Top`, ...): use `inlet`, `airfoil_top`, ...
 
 - `CST_airfoil`, `cst2csv` and `increase_resolution_airfoil` are now thin wrappers on AirfoilTools' `CSTDesign`
   (which takes the upper weights first), and will be removed:

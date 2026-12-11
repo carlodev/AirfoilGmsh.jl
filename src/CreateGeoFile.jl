@@ -21,7 +21,7 @@ Two meshes, chosen with `DomainInfo(hybrid = ...)`:
 Both have the same far field: the inlet, curved (a half circle of radius `C`) or straight (`inlet_shape = :straight`,
 the line x = -C, or `inlet_corner = (x, y)`), the limits y = ±C (±y) and the outlet x = L. Both are made of
 quadrilaterals (`QUAD()`, hexahedra `HEX()` in 3D) or triangles (`TRI()`, tetrahedra `TETRA()` in 3D): one cell type,
-as GridapGmsh needs. In 3D the 2D mesh is extruded over the span `Hz` in `Nz` layers and is periodic in z.
+as GridapGmsh needs. In 3D the 2D mesh is extruded over the span `Hz` in `nz` layers and is periodic in z.
 
 Physical groups (see [`write_boundaries!`](@ref)): `fluid`, `airfoil`, `inlet`, `outlet`, `limits`, and in 3D `zm`
 (z = 0) and `zp` (z = Hz). Every boundary curve and point is in exactly one of them; the far-field corners belong to

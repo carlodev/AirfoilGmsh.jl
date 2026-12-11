@@ -28,9 +28,9 @@ ap = AirfoilPoints(naca4("0012")...)   # or airfoil_points(design), or the desig
 #    from the band to the far field (growth 1.15) and 25 along the wake (growth 1.1). Only the 20 does not scale with
 #    meshref.
 n(k) = round(Int, k * meshref)
-divs = DomainMeshDivisions(Inlet = DomainDivision(n(25), 1.0), Vertical = DomainDivision(20, 1.15),
-                           Shear = DomainDivision(n(25), 1.1),
-                           Airfoil_Top = DomainDivision(n(60), 1.0), Airfoil_Bottom = DomainDivision(n(35), 1.0))
+divs = DomainMeshDivisions(inlet = DomainDivision(n(25), 1.0), vertical = DomainDivision(20, 1.15),
+                           shear = DomainDivision(n(25), 1.1),
+                           airfoil_top = DomainDivision(n(60), 1.0), airfoil_bottom = DomainDivision(n(35), 1.0))
 info = DomainInfo(dimension = 2, C = 8.0, L = 8.0, AoA = AoA, elements = :quad)
 geo = create_geofile(ap, divs, info, BoundaryLayer(H_levels = 0.35, N_levels = n(50), G = 1.15);
                      dir = out, name = "vmsadjoint_structured")
@@ -43,8 +43,8 @@ println("structured:   ", element_counts(msh))       # 11220 quadrilaterals at m
 #    The boundary layer does not scale with meshref.
 h = 0.005 / meshref
 surface_nodes(x, y) = (k = findall(≥(0.07), x); round(Int, sum(hypot.(diff(x[k]), diff(y[k]))) / h) + 1)
-divs = DomainMeshDivisions(Airfoil_Top = DomainDivision(surface_nodes(ap.xu, ap.yu), 1.0),
-                           Airfoil_Bottom = DomainDivision(surface_nodes(ap.xl, ap.yl), 1.0))   # 188 each at meshref = 1
+divs = DomainMeshDivisions(airfoil_top = DomainDivision(surface_nodes(ap.xu, ap.yu), 1.0),
+                           airfoil_bottom = DomainDivision(surface_nodes(ap.xl, ap.yl), 1.0))   # 188 each at meshref = 1
 info = DomainInfo(dimension = 2, C = 8.0, L = 8.0, AoA = AoA, elements = :tri, hybrid = true)
 sizes = HybridSizes(farfield = 0.5 / meshref, wake = 0.03 / meshref, wake_length = 2.0, wake_width = 0.3,
                     curv_turn_deg = 5.0)

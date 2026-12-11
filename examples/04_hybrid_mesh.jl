@@ -20,13 +20,13 @@ bl = BoundaryLayer(H_levels = 0.02, N_levels = 15, G = 1.15)
 #      (synthetic turbulence). upstream_length = 6 = C reaches the inlet, which then takes the upstream size there;
 #      0 (the default) switches the box off.
 #    - curv_turn_deg: on the leading-edge spline no element turns through more than this angle, so the nodes cluster
-#      at the nose (0 switches it off: Inlet uniform nodes)
+#      at the nose (0 switches it off: inlet uniform nodes)
 sizes = HybridSizes(farfield = 0.5, wake = 0.04, wake_length = 2.0, wake_width = 0.3,
                     upstream = 0.08, upstream_length = 6.0, upstream_width = 0.4, curv_turn_deg = 5.0)
 
-# 3. Nodes on the airfoil, as in the structured mesh (Vertical and Shear are not used).
-divs = DomainMeshDivisions(Airfoil_Top = DomainDivision(120, 1.0), Airfoil_Bottom = DomainDivision(80, 1.0),
-                           Nz = DomainDivision(5, 1.0))
+# 3. Nodes on the airfoil, as in the structured mesh (vertical and shear are not used).
+divs = DomainMeshDivisions(airfoil_top = DomainDivision(120, 1.0), airfoil_bottom = DomainDivision(80, 1.0),
+                           nz = DomainDivision(5, 1.0))
 
 # 4. 2D, triangles. With quadrilaterals the boundary-layer field leaves a few triangles, which GridapGmsh cannot
 #    read: use the structured band of example 5 for all-quad meshes.

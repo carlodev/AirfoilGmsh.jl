@@ -122,7 +122,7 @@ end
 
 The refinement band must clear the airfoil (see [`band_clearance`](@ref)), and the far field must contain it:
 `Refinement_offset` around the leading edge, and above and below the trailing edge and the wake up to the outlet.
-With the straight inlet `Inlet` must also have enough nodes for the three pieces of the polyline, and a warning
+With the straight inlet `inlet` must also have enough nodes for the three pieces of the polyline, and a warning
 tells when its corners give skewed cells (see `write_structured!`).
 """
 function check_structured_far_field(m::MeshSetup)
@@ -130,7 +130,7 @@ function check_structured_far_field(m::MeshSetup)
     x_in, y_lim = far_field_box(info)
     ro = m.bl.H_levels
     ro > 0 || throw(ArgumentError("Structured mesh: H_levels must be positive, got $ro"))
-    m.divs.Inlet.numdiv >= 3 || throw(ArgumentError("Structured mesh: Inlet = $(m.divs.Inlet.numdiv) nodes: the leading-edge spline " *
+    m.divs.inlet.numdiv >= 3 || throw(ArgumentError("Structured mesh: inlet = $(m.divs.inlet.numdiv) nodes: the leading-edge spline " *
                                                     "is split at the leading edge, so it needs at least 3"))
     gap = band_clearance(a, info.AoA, ro)
     if gap < MIN_BAND_CLEARANCE * ro
@@ -158,12 +158,12 @@ function check_structured_far_field(m::MeshSetup)
                             "and its wake up to the outlet x = L = $(info.L), at AoA = $(info.AoA)): use a larger $(m.curved ? "C" : "inlet_corner y")"))
     m.curved && return nothing
     # the N_inlet nodes are spread by length as the .geo does (Gmsh's Round rounds halves away from zero)
-    n = m.divs.Inlet.numdiv
+    n = m.divs.inlet.numdiv
     n_side = max(2, round(Int, (n - 1) * -x_in / (2 * -x_in + 2 * y_lim), RoundNearestTiesAway) + 1)
     n_front = n - 2 * (n_side - 1)
-    n_front >= 2 || throw(ArgumentError("Structured mesh with a straight inlet: Inlet = $n nodes are spread by length over the " *
+    n_front >= 2 || throw(ArgumentError("Structured mesh with a straight inlet: inlet = $n nodes are spread by length over the " *
                                         "polyline ahead of x = 0 ($n_side on each limit piece), which leaves $n_front for the inlet: " *
-                                        "use more Inlet nodes"))
+                                        "use more `inlet` nodes"))
     skew = atand(min(-x_in, y_lim), max(-x_in, y_lim))
     skew < 30 && @warn "Structured mesh with a straight inlet: the far field ahead of x = 0 is $(-x_in) long and $(2y_lim) high, so " *
                        "the cells on the grid lines from the inlet corners to the leading edge have angles down to about " *

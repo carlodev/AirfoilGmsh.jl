@@ -12,8 +12,8 @@ out = mkpath(joinpath(@__DIR__, "output"))
 airfoil(name) = cp(joinpath(pkgdir(AirfoilGmsh), "data", "$name.csv"), joinpath(out, "$name.csv"); force = true)
 
 bl = BoundaryLayer(H_levels = 0.02, N_levels = 15, G = 1.15)
-divs = DomainMeshDivisions(Airfoil_Top = DomainDivision(120, 1.0), Airfoil_Bottom = DomainDivision(80, 1.0),
-                           Edge = DomainDivision(7, 1.0), Nz = DomainDivision(4, 1.0))
+divs = DomainMeshDivisions(airfoil_top = DomainDivision(120, 1.0), airfoil_bottom = DomainDivision(80, 1.0),
+                           edge = DomainDivision(7, 1.0), nz = DomainDivision(4, 1.0))
 
 # 1. bl_mesh = :structured: the band, H_levels thick, and a wake strip strip_length chords long that widens to square
 #    cells at its end, where the unstructured mesh takes over. On the leading edge the spacing follows the curvature

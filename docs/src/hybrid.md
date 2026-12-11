@@ -9,7 +9,7 @@ Its element sizes are set by [`HybridSizes`](@ref), in chords:
   synthetic inflow turbulence, and where it reaches the inlet, the inlet takes its size.
 
 On the leading edge, curvature sizing keeps every element within `curv_turn_deg` degrees of turn, so the nodes
-cluster at the nose. With `curv_turn_deg = 0` the leading-edge spline has `Inlet` uniform nodes instead.
+cluster at the nose. With `curv_turn_deg = 0` the leading-edge spline has `inlet` uniform nodes instead.
 
 The boundary layer is set by [`BoundaryLayer`](@ref):
 - `H_levels` is its thickness, typically a few percent of the chord (not the much thicker refinement band of the
@@ -25,7 +25,7 @@ The default: a Gmsh `BoundaryLayer` field grows the stretched layers from the wa
 meshed around them. Use it with triangles (`elements = :tri`) in 2D and tetrahedra (`:tetra`) in 3D.
 
 ```julia
-divs = DomainMeshDivisions(Airfoil_Top = DomainDivision(120, 1.0), Airfoil_Bottom = DomainDivision(80, 1.0))
+divs = DomainMeshDivisions(airfoil_top = DomainDivision(120, 1.0), airfoil_bottom = DomainDivision(80, 1.0))
 info = DomainInfo(dimension = 2, AoA = 4.0, elements = :tri, hybrid = true)
 bl = BoundaryLayer(H_levels = 0.02, N_levels = 15, G = 1.15)
 sizes = HybridSizes(farfield = 0.5, wake = 0.04, upstream = 0.08, upstream_length = 6.0, upstream_width = 0.4)
@@ -83,7 +83,7 @@ With `dimension = 3` the hybrid mesh is extruded over the span like the structur
 
 ```julia
 info3 = DomainInfo(info; dimension = 3, Hz = 0.2, elements = :hex)
-create_geofile("sd7003s.csv", DomainMeshDivisions(divs; Nz = DomainDivision(4, 1.0)), info3, bl, sizes)
+create_geofile("sd7003s.csv", DomainMeshDivisions(divs; nz = DomainDivision(4, 1.0)), info3, bl, sizes)
 ```
 
 ## Checks
