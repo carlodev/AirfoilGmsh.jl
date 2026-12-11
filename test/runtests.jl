@@ -14,4 +14,5 @@ copy_airfoil(name, dir) = cp(joinpath(DATA, "$name.csv"), joinpath(dir, "$name.c
     @testset "Option checks" include("test_checks.jl")
     @testset "Meshes" include("test_meshes.jl")
     @testset "Export" include("test_export.jl")
+    @testset "Distributed read" include("test_distributed.jl")
 end

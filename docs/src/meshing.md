@@ -113,6 +113,34 @@ d'Alembert's paradox predicts.
 In 3D, `GmshDiscreteModel` reads the periodicity from the mesh: the faces z = 0 and z = Hz are glued, so no
 boundary condition is set on `zm` and `zp`.
 
+The surface of each side of the airfoil is a triangulation of its own, for pressure or skin-friction coefficients
+per side:
+
+```julia
+Γtop = BoundaryTriangulation(model, tags = "airfoil_top")
+Γbottom = BoundaryTriangulation(model, tags = "airfoil_bottom")
+```
+
+### On several processes
+
+GridapGmsh reads a mesh on several parts, partitioned with METIS, as GridapDistributed needs (SegregatedVMSSolver
+partitions on one process with the same METIS call):
+
+```julia
+using AirfoilGmsh, Gridap, GridapGmsh, GridapDistributed, PartitionedArrays
+
+with_mpi() do distribute               # or with_debug, for several parts in one process
+    ranks = distribute(LinearIndices((4,)))
+    model = GmshDiscreteModel(ranks, "naca0012_2D.msh")
+    Γ = BoundaryTriangulation(model, tags = "airfoil_top")
+end
+```
+
+Every physical group is a tag on every part, and the parts together have the faces of the serial mesh: the tests
+read a structured and two hybrid meshes on 4 parts and check both. The mesh must have a single cell type, as for one
+process: a hybrid mesh with `bl_mesh = :field` and `QUAD()` keeps a few triangles from Gmsh's recombination, which
+GridapGmsh cannot read (`create_geofile` warns about it). Use `bl_mesh = :structured` for quadrilaterals, or `TRI()`.
+
 ## Other solvers
 
 [`export_cgns`](@ref) writes a mesh as a CGNS file with one boundary per physical group, for Simcenter STAR-CCM+

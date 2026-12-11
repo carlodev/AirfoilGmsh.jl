@@ -19,16 +19,20 @@ AirfoilTools = {path = "../AirfoilTools"}
 [compat]
 Gmsh = "0.3"
 Gridap = "0.18, 0.19, 0.20"
+GridapDistributed = "0.4"
 GridapGmsh = "0.7"
 HDF5 = "0.17"
+PartitionedArrays = "0.3"
 Test = "1"
 julia = "1.12"
 
 [extras]
 Gridap = "56d4f2e9-7ea1-5844-9cf6-b9c51ca7ce8e"
+GridapDistributed = "f9701e48-63b3-45aa-9a63-9bc6c271f355"
 GridapGmsh = "3025c34a-b394-11e9-2a55-3fee550c04c8"
 HDF5 = "f67ccb44-e63f-5c2f-98bd-6dc0ccc4ba2f"
+PartitionedArrays = "5a9dfac6-5c52-46f7-8278-5e2210713be9"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Gridap", "GridapGmsh", "HDF5", "Test"]
+test = ["Gridap", "GridapDistributed", "GridapGmsh", "HDF5", "PartitionedArrays", "Test"]
