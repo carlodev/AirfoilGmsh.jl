@@ -141,6 +141,35 @@ read a structured and two hybrid meshes on 4 parts and check both. The mesh must
 process: a hybrid mesh with `bl_mesh = :field` and `QUAD()` keeps a few triangles from Gmsh's recombination, which
 GridapGmsh cannot read (`create_geofile` warns about it). Use `bl_mesh = :structured` for quadrilaterals, or `TRI()`.
 
+## The meshes of VMSAdjoint
+
+VMSAdjoint built two meshes with its own Gmsh code. These options make the same meshes, for its default
+`meshref = 1`:
+
+```julia
+# structured C-mesh: 11220 quadrilaterals, as VMSAdjoint's
+divs = DomainMeshDivisions(Inlet = DomainDivision(25, 1.0), Vertical = DomainDivision(20, 1.15),
+                           Shear = DomainDivision(25, 1.1),
+                           Airfoil_Top = DomainDivision(60, 1.0), Airfoil_Bottom = DomainDivision(35, 1.0))
+geo = create_geofile(ap, divs, DomainInfo(dimension = 2, C = 8.0, L = 8.0, AoA = AoA),
+                     BoundaryLayer(H_levels = 0.35, N_levels = 50, G = 1.15); dir, name)
+
+# unstructured triangles: about 40000, as VMSAdjoint's (within 2%)
+n = 188   # spacing 0.005: the surface length from x = 0.07 to the trailing edge / 0.005 + 1, for a NACA 0012
+divs = DomainMeshDivisions(Airfoil_Top = DomainDivision(n, 1.0), Airfoil_Bottom = DomainDivision(n, 1.0))
+geo = create_geofile(ap, divs, DomainInfo(dimension = 2, C = 8.0, L = 8.0, AoA = AoA, elements = :tri, hybrid = true),
+                     BoundaryLayer(H_levels = 0.02, N_levels = 29, G = 1.12),
+                     HybridSizes(farfield = 0.5, wake = 0.03, wake_length = 2.0, wake_width = 0.3, curv_turn_deg = 5.0);
+                     dir, name)
+```
+
+For `meshref ≠ 1`, multiply every node count except `Vertical`'s 20 by `meshref` (structured), or divide the
+spacing 0.005 and the sizes `farfield` and `wake` by it (unstructured); the boundary layer stays. The smallest
+angle of the structured mesh is 54° here against 31°–35° in VMSAdjoint's; the triangles have the same smallest
+angle (1.2° against 1.1°) and mean quality. The README lists the small differences in geometry, and
+[`examples/09_vmsadjoint_meshes.jl`](https://github.com/carlodev/AirfoilGmsh.jl/blob/master/examples/09_vmsadjoint_meshes.jl)
+makes both meshes.
+
 ## Other solvers
 
 [`export_cgns`](@ref) writes a mesh as a CGNS file with one boundary per physical group, for Simcenter STAR-CCM+

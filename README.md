@@ -277,6 +277,33 @@ The first cell is placed at y⁺ ≈ 1 (`first_cell_height(Re) = √74 Re^(-13/1
 and 1.2 and a number of layers are then chosen to fill the band, with at least 25 cells inside the boundary-layer
 thickness `bl_height(Re, chord)`. See `boundary_layer_characteristics`.
 
+### The meshes of VMSAdjoint
+
+VMSAdjoint built two meshes with its own Gmsh code. These options make the same meshes with AirfoilGmsh, for its
+default `meshref = 1`:
+
+| | structured C-mesh, `elements = :quad` | unstructured triangles, `elements = :tri, hybrid = true` |
+|---|---|---|
+| `DomainInfo` | `C = 8.0, L = 8.0` | `C = 8.0, L = 8.0` |
+| `BoundaryLayer` | `H_levels = 0.35, N_levels = 50, G = 1.15` | `H_levels = 0.02, N_levels = 29, G = 1.12` (first cell 1.05e-4) |
+| `Inlet` | `DomainDivision(25, 1.0)` | |
+| `Vertical` | `DomainDivision(20, 1.15)` | |
+| `Shear` | `DomainDivision(25, 1.1)` | |
+| `Airfoil_Top`, `Airfoil_Bottom` | `DomainDivision(60, 1.0)`, `DomainDivision(35, 1.0)` | spacing 0.005: the surface length from x = 0.07 to the trailing edge / 0.005 + 1 (188 for a NACA 0012) |
+| `HybridSizes` | | `farfield = 0.5, wake = 0.03, wake_length = 2.0, wake_width = 0.3, curv_turn_deg = 5.0` |
+
+For `meshref ≠ 1`, multiply every node count except `Vertical`'s 20 by `meshref` (structured), or divide the
+spacing 0.005 and the sizes `farfield` and `wake` by it (unstructured); the boundary layer stays.
+
+With VMSAdjoint's NACA 0012 and Gmsh 4.15.2, the structured mesh has 11220 quadrilaterals in both, and the smallest
+angle is 54° here against 31°–35° in VMSAdjoint's mesh. The unstructured mesh has about 40000 triangles in both
+(within 2%), with the smallest angle 1.2° against 1.1°, and the same mean quality. The geometry differs in
+small ways: here the trailing edge is the one of the points, not (1, 0); the leading-edge block ends at x = 0.07
+instead of 0.065; the corners of the C-mesh's band are above and below the trailing edge, not 0.5 chords behind
+it; and the wake box is centred on the trailing edge (±0.3), not from y = −0.25 to 0.35.
+[`examples/09_vmsadjoint_meshes.jl`](examples/09_vmsadjoint_meshes.jl) makes both meshes from points in memory, as
+VMSAdjoint does.
+
 ## Export to STAR-CCM+
 
 `export_cgns` writes a mesh as a CGNS file for Simcenter STAR-CCM+ and other solvers that read CGNS. Each physical
@@ -390,6 +417,7 @@ when the band does not fit in the domain or the upstream strip cannot reach the 
 | [`06_boundary_layer_sizing.jl`](examples/06_boundary_layer_sizing.jl) | Boundary layer from the Reynolds number |
 | [`07_gridap_potential_flow.jl`](examples/07_gridap_potential_flow.jl) | Potential flow in Gridap with the physical groups |
 | [`08_export_starccm.jl`](examples/08_export_starccm.jl) | CGNS files for STAR-CCM+: a 3D mesh, and a one-layer mesh for 2D |
+| [`09_vmsadjoint_meshes.jl`](examples/09_vmsadjoint_meshes.jl) | VMSAdjoint's structured and unstructured meshes, from points in memory |
 
 ```bash
 julia --project=examples -e 'using Pkg; Pkg.develop(path = "."); Pkg.instantiate()'

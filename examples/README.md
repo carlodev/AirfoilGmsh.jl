@@ -26,6 +26,7 @@ julia --project=examples examples/08_export_starccm.jl C:/path/to/gmsh.exe
 | [`06_boundary_layer_sizing.jl`](06_boundary_layer_sizing.jl) | First cell height, growth ratio and layers from the Reynolds number |
 | [`07_gridap_potential_flow.jl`](07_gridap_potential_flow.jl) | Potential flow around an airfoil in Gridap, with the physical groups as boundary conditions |
 | [`08_export_starccm.jl`](08_export_starccm.jl) | CGNS files for STAR-CCM+, one named boundary per physical group: a 3D structured mesh, and a one-layer all-quad hybrid mesh for a 2D case |
+| [`09_vmsadjoint_meshes.jl`](09_vmsadjoint_meshes.jl) | The two meshes VMSAdjoint used, made with AirfoilGmsh options from points in memory, and how they compare with VMSAdjoint's own |
 
 `meshes/` holds two small sample meshes and their `.geo` files, to open in Gmsh without running anything: a
 structured C-mesh around the NACA 0012 and an all-quad hybrid mesh around the SD7003. Both are 2D quadrilateral meshes.

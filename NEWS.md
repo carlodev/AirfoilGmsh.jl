@@ -21,6 +21,11 @@ reads and writes the coordinates, finds the trailing and leading edge, and holds
   groups are unchanged.
 - `export_cgns(...; side_groups = true)`: the airfoil is exported as its sides (default) or, with `false`, as one
   boundary `airfoil`. A face can be in one CGNS boundary only.
+- **Reading on several processes** is tested: GridapGmsh reads a structured and two hybrid meshes on 4 parts, with
+  every group on every part (documented in "Meshing, parameters and Gridap").
+- **The options that give VMSAdjoint's two meshes** (its structured C-mesh and its unstructured triangles) are in
+  the README and the docs, with `examples/09_vmsadjoint_meshes.jl`: the same node and element counts for the
+  structured mesh, within 2 % for the triangles.
 
 ### Changed
 

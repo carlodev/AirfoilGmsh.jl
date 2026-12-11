@@ -299,4 +299,17 @@ mktempdir() do dir
         @test read(create_geofile(d, DIVS, info, BL_HYBRID, SIZES; dir = mem, name = "cst"), String) ==
               read(create_geofile(AirfoilTools.airfoil_points(d), DIVS, info, BL_HYBRID, SIZES; dir = mem, name = "cst"), String)
     end
+
+    @testset "VMSAdjoint's structured mesh" begin
+        # the options of the README that give VMSAdjoint's own C-mesh: 11220 quadrilaterals, 11429 nodes
+        divs = DomainMeshDivisions(Inlet = DomainDivision(25, 1.0), Vertical = DomainDivision(20, 1.15),
+                                   Shear = DomainDivision(25, 1.1),
+                                   Airfoil_Top = DomainDivision(60, 1.0), Airfoil_Bottom = DomainDivision(35, 1.0))
+        info = DomainInfo(dimension = 2, C = 8.0, L = 8.0, AoA = 4.0, elements = :quad)
+        geo = create_geofile(AirfoilPoints(naca4("0012")...), divs, info, BoundaryLayer(H_levels = 0.35, N_levels = 50, G = 1.15);
+                             dir = joinpath(dir, "vmsadjoint"), name = "n0012")
+        msh = create_msh(geo)
+        @test element_counts(msh) == Dict("Quadrilateral" => 11220)
+        @test with_gmsh(() -> (gmsh.open(msh); length(gmsh.model.mesh.getNodes()[1]))) == 11429
+    end
 end
