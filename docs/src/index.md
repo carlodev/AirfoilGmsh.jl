@@ -24,7 +24,8 @@ in 3D.
 - **2D and 3D**: quadrilaterals or triangles; hexahedra or tetrahedra extruded over the span, periodic in z.
 - **Parametric `.geo`**: the angle of attack, the domain, node counts and sizes are Gmsh GUI parameters, which
   [`create_msh`](@ref) can also override. See [Meshing, parameters and Gridap](meshing.md).
-- **Ready for Gridap**: physical groups `airfoil`, `inlet`, `outlet`, `limits`, `zm`, `zp` and `fluid`.
+- **Ready for Gridap**: physical groups `airfoil`, `inlet`, `outlet`, `limits`, `zm`, `zp` and `fluid`, and the
+  sides of the airfoil, `airfoil_top`, `airfoil_bottom` and `airfoil_base`.
 - **No Gmsh installation needed**: meshing runs through the Gmsh library of
   [Gmsh.jl](https://github.com/JuliaFEM/Gmsh.jl).
 - **Boundary-layer sizing** from the Reynolds number. See [Boundary-layer sizing](boundary_layer.md).

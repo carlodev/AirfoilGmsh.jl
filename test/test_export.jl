@@ -28,20 +28,31 @@ mktempdir() do dir
     csv = copy_airfoil("sd7003s", dir)
 
     @testset "one entity per physical group" begin
-        for (d, cells, boundary) in ((2, :quad, ["airfoil", "inlet", "outlet", "limits"]),
-                                     (3, :hex, ["airfoil", "inlet", "outlet", "limits", "zm", "zp"]))
+        # (dimension, cells, the far field, the sides of the airfoil)
+        for (d, cells, far, sides) in ((2, :quad, ["inlet", "outlet", "limits"], ["airfoil_top", "airfoil_bottom"]),
+                                       (3, :hex, ["inlet", "outlet", "limits", "zm", "zp"], String[]))
             geo = create_geofile(csv, EXPORT_DIVS, DomainInfo(dimension = d, elements = cells, Hz = 0.01), EXPORT_BL)
             msh = create_msh(geo)
-            grouped = joinpath(dir, "grouped_$(d)D.msh")
-            labels = group_physical_entities(msh, grouped)
-            letter = d == 3 ? "S" : "L"
-            @test labels == [["$(letter)_$i" => n for (i, n) in enumerate(boundary)]; "$(d == 3 ? "V" : "S")_100" => "fluid"]
-            before, after = group_summary(msh), group_summary(grouped)
-            # the groups of the cells and of the boundary are kept, each one entity with all its elements; the lower
-            # ones (curves and points in 3D) are left out
-            @test Set(keys(after)) == Set(k for k in keys(before) if k[1] >= d - 1)
-            @test all(after[k] == (1, before[k][2]) for k in keys(after))
-            @test element_counts(grouped) == element_counts(msh)
+            before = group_summary(msh)
+            # the airfoil as its sides (the default, when the mesh has them) or whole: each boundary element in one group
+            for side_groups in (true, false)
+                grouped = joinpath(dir, "grouped_$(d)D_$side_groups.msh")
+                labels = group_physical_entities(msh, grouped; side_groups)
+                airfoil = side_groups && !isempty(sides) ? sides : ["airfoil"]
+                letter = d == 3 ? "S" : "L"
+                id(n) = findfirst(==(n), AirfoilGmsh.BOUNDARY_GROUPS)
+                @test labels == [sort(["$(letter)_$(id(n))" => n for n in [far; airfoil]]; by = p -> id(p[2]));
+                                 "$(d == 3 ? "V" : "S")_100" => "fluid"]
+                after = group_summary(grouped)
+                # those groups of the cells and of the boundary are kept, each one entity with all its elements; the
+                # lower ones (curves and points in 3D) are left out
+                @test Set(keys(after)) == Set(k for k in keys(before) if k[1] >= d - 1 && (k[1] == d || k[2] in [far; airfoil]))
+                @test all(after[k] == (1, before[k][2]) for k in keys(after))
+                @test element_counts(grouped) == element_counts(msh)
+                # the boundary elements, once each
+                @test sum(after[k][2] for k in keys(after) if k[1] == d - 1) ==
+                      sum(before[(d - 1, n)][2] for n in ["airfoil"; far])
+            end
         end
     end
 
@@ -82,12 +93,19 @@ mktempdir() do dir
         if isempty(exe)
             @test_skip "export_cgns needs a Gmsh executable with CGNS (ENV[\"AIRFOILGMSH_GMSH\"], or gmsh on the PATH)"
         else
-            out = export_cgns(msh; gmsh_exe = exe, output = joinpath(dir, "export.cgns"))
-            h5open(out, "r") do f
+            "The boundary conditions of a CGNS file."
+            bcs(file) = h5open(file, "r") do f
                 base = f[only(cgns_children(f, "CGNSBase_t"))]
-                zone = base[only(cgns_children(base, "Zone_t"))]
-                @test cgns_children(zone["ZoneBC"], "BC_t") == ["airfoil", "inlet", "limits", "outlet", "zm", "zp"]
+                cgns_children(base[only(cgns_children(base, "Zone_t"))]["ZoneBC"], "BC_t")
             end
+            out = export_cgns(msh; gmsh_exe = exe, output = joinpath(dir, "export.cgns"))
+            @test bcs(out) == ["airfoil", "inlet", "limits", "outlet", "zm", "zp"]
+            # 2D: the airfoil as its sides, or whole
+            msh2 = create_msh(create_geofile(csv, EXPORT_DIVS, DomainInfo(dimension = 2, elements = :quad), EXPORT_BL))
+            @test bcs(export_cgns(msh2; gmsh_exe = exe, output = joinpath(dir, "sides.cgns"))) ==
+                  ["airfoil_bottom", "airfoil_top", "inlet", "limits", "outlet"]
+            @test bcs(export_cgns(msh2; gmsh_exe = exe, output = joinpath(dir, "whole.cgns"), side_groups = false)) ==
+                  ["airfoil", "inlet", "limits", "outlet"]
         end
     end
 end

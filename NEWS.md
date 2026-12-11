@@ -13,6 +13,13 @@ reads and writes the coordinates, finds the trailing and leading edge, and holds
 - `create_geofile(...; dir, name)` writes `<dir>/<name>_2D.geo` (and so on). For a CSV file the defaults are its
   folder and its name, as before; for points and designs the current folder and the airfoil name (`"airfoil"` if it
   has none). `dir` is made if needed.
+- **The sides of the airfoil** as physical groups, on top of `airfoil` (2D): `airfoil_top` (tag 7), `airfoil_bottom`
+  (8) and, for a blunt trailing edge, `airfoil_base` (9), each with its curves and their end points. They split
+  `airfoil` at the leading edge of AirfoilTools: each face of `airfoil` is in one of them, the leading edge is in
+  both `airfoil_top` and `airfoil_bottom`, and each corner of a blunt base in its side and in the base. The other
+  groups are unchanged.
+- `export_cgns(...; side_groups = true)`: the airfoil is exported as its sides (default) or, with `false`, as one
+  boundary `airfoil`. A face can be in one CGNS boundary only.
 
 ### Changed
 
@@ -22,7 +29,14 @@ reads and writes the coordinates, finds the trailing and leading edge, and holds
     as before.
   - The exact check that the file starts or ends at x = chord is gone. Instead, the chord of the points (leading
     edge to trailing edge) must match `DomainInfo(chord = ...)` within 1 %.
-  - For the airfoils that 0.2 read, the `.geo` files are byte-identical: the same points, in the same order.
+  - The `.geo` files have the same points, in the same order, as in 0.2.
+- **The leading-edge spline is split at the leading edge** into two curves (the boundary of `airfoil_top` and
+  `airfoil_bottom`), with OpenCASCADE `BooleanFragments`, so it is the same curve as before. The structured mesh keeps
+  its blocks and node counts: the `N_inlet` nodes of the spline are shared by length between its halves, with a node
+  on the leading edge. With `HybridSizes(curv_turn_deg = 0)` the hybrid mesh does the same (each half rounded to an
+  odd count for quadrilaterals). The structured band of the hybrid mesh is split at the leading edge of AirfoilTools
+  (before: the point of the spline with the smallest x, the same point for every airfoil in `data/`).
+  `DomainMeshDivisions(Inlet = ...)` needs at least 3 nodes where it is used.
 - `read_airfoil`, `write_airfoil_csv`, `dat_to_csv`, `from_url_to_csv`, `naca4` and `cst_fit` are AirfoilTools'
   functions, re-exported, so scripts that use them keep working. `write_airfoil_csv(filename, ap)` also writes an
   `AirfoilPoints`.
@@ -36,6 +50,10 @@ reads and writes the coordinates, finds the trailing and leading edge, and holds
 
 - `create_geofile` returns the path of the `.geo` file, instead of the closed stream it was written with and the
   path: `_, geo = create_geofile(...)` becomes `geo = create_geofile(...)`.
+- The curve tags of the `.geo` after the airfoil change (the leading edge is two curves). The physical groups do not
+  depend on them.
+- `export_cgns` exports the airfoil of a 2D mesh as its sides by default; `side_groups = false` gives the single
+  boundary `airfoil` of 0.2.
 - AirfoilGmsh's own `AirfoilPoints` (a Selig matrix with leading- and trailing-edge indices) is replaced by
   AirfoilTools' type of the same name, see above. Its fields `coordinates`, `num`, `leading_edge` and
   `trailing_edge` are gone.

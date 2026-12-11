@@ -1,14 +1,17 @@
 # Physical groups of every mesh, and in 3D the extrusion over the span, periodic in z
 
 # Physical tags: the groups are numbered in this order, the fluid is 100
-const BOUNDARY_GROUPS = ["airfoil", "inlet", "outlet", "limits", "zm", "zp"]
-# A curve or point on two boundaries belongs to the first of these
+const BOUNDARY_GROUPS = ["airfoil", "inlet", "outlet", "limits", "zm", "zp", "airfoil_top", "airfoil_bottom", "airfoil_base"]
+# A curve or point on two boundaries belongs to the first of these (the side groups refine `airfoil`, see below)
 const BOUNDARY_PRIORITY = ["airfoil", "limits", "inlet", "outlet", "zm", "zp"]
+# The sides of the airfoil, as airfoil_sides names them, and their groups
+const SIDE_GROUPS = [:top => "airfoil_top", :bottom => "airfoil_bottom", :base => "airfoil_base"]
 
 """
-    write_boundaries!(g, m, airfoil_curves)
+    write_boundaries!(g, m, af)
 
-The physical groups, the same for every mesh, and in 3D the extrusion before them.
+The physical groups, the same for every mesh, and in 3D the extrusion before them. `af` are the airfoil curves of
+[`write_airfoil!`](@ref).
 
 3D: every surface is extruded over `Hz` in `Nz` layers, into hexahedra from quadrilaterals (`Recombine`) or
 tetrahedra from triangles. Each z = Hz surface is made the periodic copy of the z = 0 surface with the same
@@ -16,16 +19,24 @@ bounding box in x and y, so GridapGmsh glues the two faces of the span (periodic
 
 The boundary (curves in 2D, surfaces in 3D) is sorted by bounding box, so the groups do not depend on how
 OpenCASCADE numbers the entities, and still hold when AoA or the far field is changed in the GUI. Inside the box of
-`airfoil_curves` is the airfoil; at x = L the outlet; at y = ±Y_limits the limits; in 3D at z = 0 `zm` and at z = Hz
-`zp`; the rest is the inlet. Every curve and point on the boundary is then put in exactly one group: the first of
-airfoil, limits, inlet, outlet, zm, zp that it bounds. So the far-field corners belong to the limits. GridapGmsh labels
-every vertex and edge with its own entity, so every one of them needs its group. In 3D every curve and point on
-z = Hz is the periodic copy of one on z = 0, and GridapGmsh glues the two, keeping the label of the last element it
-reads. So `zp` holds surfaces only, and a glued vertex or edge keeps the label of its z = 0 copy (or the same lateral
-group).
+the airfoil curves is the airfoil; at x = L the outlet; at y = ±Y_limits the limits; in 3D at z = 0 `zm` and at z = Hz
+`zp`; the rest is the inlet. Every curve and point on the boundary is then put in exactly one of these groups: the
+first of airfoil, limits, inlet, outlet, zm, zp that it bounds. So the far-field corners belong to the limits.
+GridapGmsh labels every vertex and edge with its own entity, so every one of them needs its group. In 3D every curve
+and point on z = Hz is the periodic copy of one on z = 0, and GridapGmsh glues the two, keeping the label of the last
+element it reads. So `zp` holds surfaces only, and a glued vertex or edge keeps the label of its z = 0 copy (or the
+same lateral group).
+
+The sides of the airfoil refine `airfoil` (2D): `airfoil_top` (the upper surface, from the trailing edge to the
+leading edge of AirfoilTools), `airfoil_bottom` (the lower surface) and, for a blunt trailing edge, `airfoil_base`,
+each with its curves and their end points. Their curves are in `airfoil` too: a physical group of GridapGmsh is a
+list of entities, so groups may overlap. The leading edge is in `airfoil_top` and `airfoil_bottom`, and each corner
+of a blunt base is in its side and in `airfoil_base`. Their union is `airfoil`, and each curve of `airfoil` is in one
+of them.
 """
-function write_boundaries!(g::GeoFile, m::MeshSetup, airfoil_curves::AbstractVector)
+function write_boundaries!(g::GeoFile, m::MeshSetup, af)
     d = m.info.dimension
+    airfoil_curves = AirfoilGmsh.airfoil_curves(af)
     if d == 3
         section(g, "3D: extrusion over the span, periodic in z")
         emit(g, """
@@ -112,5 +123,25 @@ function write_boundaries!(g::GeoFile, m::MeshSetup, airfoil_curves::AbstractVec
             emit(g, "If (#$(v(kind, n))[] > 0)\n  Physical $kind(\"$n\", $id) = {$(v(kind, n))[]};\nEndIf\n")
         end
     end
+    d == 2 && write_side_groups!(g, af)
     return nothing
+end
+
+"""
+    write_side_groups!(g, af)
+
+The physical groups of the sides of the airfoil in 2D (see [`write_boundaries!`](@ref)): each side's curves, and
+their end points.
+"""
+function write_side_groups!(g::GeoFile, af)
+    comment(g, "The sides of the airfoil: in airfoil too, split at the leading edge (the LE point is in both)")
+    sides = airfoil_sides(af)
+    for (side, n) in SIDE_GROUPS
+        curves = getfield(sides, side)
+        isempty(curves) && continue   # no base on a sharp trailing edge
+        id = findfirst(==(n), BOUNDARY_GROUPS)
+        list = join(fmt.(string.(curves)), ", ")
+        emit(g, "Physical Curve(\"$n\", $id) = {$list};\n")
+        emit(g, "Physical Point(\"$n\", $id) = {Unique(Abs(Boundary{ Curve{$list}; }))};\n")
+    end
 end

@@ -29,6 +29,10 @@ function MeshSetup(source::AirfoilSource, name::String, divs::DomainMeshDivision
     m = MeshSetup(airfoil, info, divs, bl, sizes, hybrid, info.elements isa Union{QUAD,HEX}, info.inlet_shape == :curved,
                   hybrid && info.bl_mesh == :structured, hybrid && info.upstream_mesh == :structured,
                   hybrid && sizes.upstream_length > 0)
+    if hybrid && !m.band && sizes.curv_turn_deg == 0 && divs.Inlet.numdiv < 3
+        throw(ArgumentError("Hybrid mesh with curv_turn_deg = 0: Inlet = $(divs.Inlet.numdiv) nodes: the leading-edge spline is " *
+                            "split at the leading edge, so it needs at least 3"))
+    end
     if !hybrid
         check_structured_far_field(m)
     elseif m.quad && !m.band
@@ -185,13 +189,20 @@ function write_header!(g::GeoFile, m::MeshSetup)
 end
 
 """
-    write_airfoil!(g, a) -> (; top, le, bottom, te)
+    write_airfoil!(g, a) -> (; top, le_top, le_bottom, bottom, te)
 
 The airfoil: its points (tags 1 to N, in Selig order, see [`GeoAirfoil`](@ref AirfoilGmsh.GeoAirfoil)) rotated by AoA,
-and its curves. `top` is the
-upper surface, from the trailing edge to x = 0.07; `le` the leading-edge spline (x < 0.07), down to the lower
-surface; `bottom` the lower surface back to the trailing edge; `te` the base of a blunt trailing edge (`nothing`
-when it is sharp).
+and its curves, in Selig order:
+- `top`: the upper surface, from the trailing edge to x = 0.07;
+- `le_top`, `le_bottom`: the leading-edge spline (x < 0.07), from the upper surface to the leading edge of
+  AirfoilTools (`i_le`) and on to the lower surface;
+- `bottom`: the lower surface back to the trailing edge;
+- `te`: the base of a blunt trailing edge, from its upper to its lower corner (`nothing` when it is sharp).
+
+The leading-edge spline is one spline through all its points, split at `i_le` with OpenCASCADE's
+`BooleanFragments`: the two halves are the two pieces of the same curve, so they meet without a kink (two splines
+drawn separately kinked by up to 22° on sparse data). OpenCASCADE numbers the pieces, so `le_top` and `le_bottom`
+are .geo variables (signed curve tags, oriented as above), not numbers.
 """
 function write_airfoil!(g::GeoFile, a::GeoAirfoil)
     section(g, "Airfoil")
@@ -199,13 +210,80 @@ function write_airfoil!(g::GeoFile, a::GeoAirfoil)
     for i in 1:a.num
         point!(g, rot_x(P[i, 1], P[i, 2]), rot_y(P[i, 1], P[i, 2]))
     end
-    te, le = a.te, a.le_spline
+    te, le, i_le = a.te, a.le_spline, a.i_le
     top = spline!(g, collect(te[1]:le[1]))
     lec = spline!(g, collect(le[1]:le[2]))
     bottom = spline!(g, bottom_points(a))
     tec = is_sharp(a) ? nothing : line!(g, te[1], te[2])
-    return (; top, le = lec, bottom, te = tec)
+    comment(g, "The leading-edge spline, split at the leading edge (point $i_le): le_top from point $(le[1]), le_bottom to point $(le[2])")
+    emit(g, """
+    af_le[] = BooleanFragments{ Curve{$lec}; Delete; }{ Point{$i_le}; Delete; };
+    af_b[] = Abs(Boundary{ Curve{af_le[0]}; });
+    If (af_b[0] == $(le[1]) || af_b[1] == $(le[1]))
+      le_top = af_le[0]; le_bottom = af_le[1];
+    Else
+      le_top = af_le[1]; le_bottom = af_le[0];
+    EndIf
+    af_b[] = Abs(Boundary{ Curve{le_top}; });
+    If (af_b[0] != $(le[1]))
+      le_top = -le_top;
+    EndIf
+    af_b[] = Abs(Boundary{ Curve{le_bottom}; });
+    If (af_b[0] != $i_le)
+      le_bottom = -le_bottom;
+    EndIf
+    """)
+    delete!(g.ends, lec)   # the spline is gone, and its pieces have no fixed tags
+    skip_curves!(g, 2)     # the tags OpenCASCADE may give the pieces
+    return (; top, le_top = "le_top", le_bottom = "le_bottom", bottom, te = tec)
 end
 
-"The airfoil curves, as the boundary sort needs them."
-airfoil_curves(af) = af.te === nothing ? [af.top, af.le, af.bottom] : [af.top, af.le, af.bottom, af.te]
+"""
+    airfoil_sides(af) -> (; top, bottom, base)
+
+The airfoil curves of [`write_airfoil!`](@ref) by side, unsigned, as the physical groups take them: the upper
+surface `top` (the upper surface and the upper half of the leading-edge spline), the lower surface `bottom`, and the
+base of a blunt trailing edge (empty when it is sharp). The split between `top` and `bottom` is the leading edge of
+AirfoilTools.
+"""
+airfoil_sides(af) = (; top = Any[af.top, "Abs($(af.le_top))"], bottom = Any["Abs($(af.le_bottom))", af.bottom],
+                     base = af.te === nothing ? Any[] : Any[af.te])
+
+"The airfoil curves (unsigned), in Selig order: the upper surface, the lower surface, the base."
+airfoil_curves(af) = (s = airfoil_sides(af); [s.top; s.bottom; s.base])
+
+"The closed loop of the airfoil curves (signed), from the trailing edge over the upper surface and back."
+airfoil_loop(af) = af.te === nothing ? Any[af.top, af.le_top, af.le_bottom, af.bottom] :
+                                       Any[af.top, af.le_top, af.le_bottom, af.bottom, -af.te]
+
+"""
+    le_split_fraction(a)
+
+The fraction of the length of the leading-edge spline (its polyline) from its upper end to the leading edge `i_le`:
+the share of the leading-edge nodes on `le_top`.
+"""
+function le_split_fraction(a::GeoAirfoil)
+    P, (l1, l2), i = a.P, a.le_spline, a.i_le
+    len(r) = sum(hypot(P[k+1, 1] - P[k, 1], P[k+1, 2] - P[k, 2]) for k in r[1:end-1]; init = 0.0)
+    return len(l1:i) / len(l1:l2)
+end
+
+"""
+    write_le_nodes!(g, m)
+
+`N_le_top` and `N_le_bottom`, the nodes of the two halves of the leading-edge spline, from the `N_inlet` nodes of
+the whole spline, shared by length (see [`le_split_fraction`](@ref)); each half has at least two. Without the odd
+rounding of `nodes` (the structured mesh), `N_le_top + N_le_bottom - 1 = N_inlet`: the same nodes as one spline.
+"""
+function write_le_nodes!(g::GeoFile, m::MeshSetup)
+    f = le_split_fraction(m.airfoil)
+    comment(g, "The N_inlet nodes of the leading-edge spline, shared by length between its halves")
+    emit(g, """
+    If (N_inlet < 3)
+      Error("AirfoilGmsh: N_inlet = %g: the leading-edge spline is split at the leading edge, so it needs at least 3 nodes", N_inlet);
+    EndIf
+    N_le_top_ = Max(2, Min(N_inlet - 1, Round((N_inlet - 1)*$f) + 1));
+    """)
+    variable(g, "N_le_top", nodes(m, "N_le_top_"))
+    variable(g, "N_le_bottom", nodes(m, "N_inlet - N_le_top_ + 1"))
+end

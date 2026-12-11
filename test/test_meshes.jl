@@ -1,11 +1,12 @@
 # End to end: .geo -> Gmsh -> .msh -> Gridap, for the structured and the hybrid mesh in 2D and 3D. Every mesh must
 # have one cell type, the physical groups Gridap needs, the right area (no hole, no overlap), no self-intersection,
-# every boundary vertex in exactly one group, and in 3D be periodic in z.
+# every boundary vertex in exactly one of the far-field groups and airfoil, the sides of the airfoil splitting
+# airfoil at the leading edge, and in 3D be periodic in z.
 
 using Gridap, GridapGmsh
-using Gridap.Geometry: get_grid_topology, get_isboundary_face
+using Gridap.Geometry: get_grid_topology, get_isboundary_face, get_face_mask, get_vertex_coordinates
 using AirfoilGmsh: gmsh, with_gmsh, GeoAirfoil
-using AirfoilTools: AirfoilTools, CSTDesign
+using AirfoilTools: AirfoilTools, CSTDesign, leading_edge
 
 include("mesh_checks.jl")
 
@@ -52,6 +53,52 @@ function inverted_cells(msh)
 end
 
 """
+    check_sides(model, csv, info)
+
+The sides of the airfoil in the Gridap model: `airfoil_top`, `airfoil_bottom` and, for a blunt trailing edge,
+`airfoil_base` split `airfoil` (each of its faces is in exactly one of them, and they hold no other face), the
+leading edge of AirfoilTools is in `airfoil_top` and `airfoil_bottom` (in 3D, every vertex along it), each corner of
+a blunt base is in its side and in the base, and each side is as long as the polyline of AirfoilTools on that side
+(times the span in 3D), within 0.5 %.
+"""
+function check_sides(model, csv, info)
+    D = info.dimension
+    ap = AirfoilPoints(read_airfoil(csv)...)
+    sharp = AirfoilTools.is_sharp(ap)
+    labels = get_face_labeling(model)
+    sides = sharp ? ["airfoil_top", "airfoil_bottom"] : ["airfoil_top", "airfoil_bottom", "airfoil_base"]
+    @test issubset(sides, labels.tag_to_name) && ("airfoil_base" in labels.tag_to_name) == !sharp
+    mask(tag, d) = get_face_mask(labels, [tag], d)
+    @test sum(Int.(mask(t, D - 1)) for t in sides) == Int.(mask("airfoil", D - 1))
+
+    # vertices at a point (x, y) of the airfoil, turned by AoA (all along the span in 3D)
+    xy = get_vertex_coordinates(get_grid_topology(model))
+    function vertices_at((x, y))
+        p = (x * cosd(info.AoA) + y * sind(info.AoA), -x * sind(info.AoA) + y * cosd(info.AoA))
+        found = findall(v -> hypot(v[1] - p[1], v[2] - p[2]) < 1e-8, xy)
+        @test length(found) == (D == 2 ? 1 : DIVS.Nz.numdiv)
+        return found
+    end
+    top0, bottom0 = mask("airfoil_top", 0), mask("airfoil_bottom", 0)
+    le = vertices_at(leading_edge(ap))
+    @test all(top0[le]) && all(bottom0[le])
+    if !sharp
+        base0 = mask("airfoil_base", 0)
+        upper, lower = vertices_at((ap.xu[end], ap.yu[end])), vertices_at((ap.xl[end], ap.yl[end]))
+        @test all(top0[upper]) && all(base0[upper]) && !any(bottom0[upper])
+        @test all(bottom0[lower]) && all(base0[lower]) && !any(top0[lower])
+    end
+
+    polyline(x, y) = sum(hypot.(diff(x), diff(y)))
+    lengths = Dict("airfoil_top" => polyline(ap.xu, ap.yu), "airfoil_bottom" => polyline(ap.xl, ap.yl),
+                   "airfoil_base" => hypot(ap.xu[end] - ap.xl[end], ap.yu[end] - ap.yl[end]))
+    span = D == 3 ? info.Hz * info.chord : 1.0
+    for t in sides
+        @test sum(∫(1)Measure(BoundaryTriangulation(model, tags = t), 2)) ≈ lengths[t] * span rtol = 5e-3
+    end
+end
+
+"""
 Mesh the airfoil `name` with the options `args` and check the mesh in Gridap; `cell` is the one expected cell type.
 Returns the .msh file and its cell count.
 """
@@ -76,6 +123,7 @@ function check_mesh(dir, name, cell, args...; label = "")
     @test sum(∫(1)Measure(Ω, 2)) ≈ (far_field_area(info) - area) * span rtol = 5e-3
     Γ = BoundaryTriangulation(model, tags = "airfoil")
     @test sum(∫(1)Measure(Γ, 2)) ≈ perimeter * span rtol = 5e-3
+    d == 2 && check_sides(model, csv, info)
 
     if d == 2
         # every boundary vertex is in exactly one of the groups: the Dirichlet DOFs of the groups, together and one by
@@ -157,6 +205,8 @@ mktempdir() do dir
                    label = "hybrid 2D tri, field")
         check_mesh(dir, "sd7003s", "Triangle", DIVS, DomainInfo(dimension = 2, elements = :tri, hybrid = true), BL_HYBRID,
                    SIZES_UPSTREAM; label = "hybrid 2D tri, field, upstream box")
+        check_mesh(dir, "NACA6422", "Triangle", DIVS, DomainInfo(dimension = 2, elements = :tri, hybrid = true, AoA = 6.0), BL_HYBRID,
+                   SIZES; label = "hybrid 2D tri, field, blunt")
         # the structured band gives all quadrilaterals, blunt trailing edge and fused upstream strip included
         check_mesh(dir, "sd7003s", "Quadrilateral", DIVS, DomainInfo(dimension = 2, elements = :quad, hybrid = true, bl_mesh = :structured),
                    BL_HYBRID, SIZES; label = "hybrid 2D quad, band")

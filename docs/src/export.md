@@ -1,8 +1,10 @@
 # Export to STAR-CCM+
 
 Simcenter STAR-CCM+, like many finite-volume codes, reads meshes in the CGNS format. [`export_cgns`](@ref) writes
-a mesh of AirfoilGmsh as a CGNS file. Each physical group becomes one boundary with the group's name: `airfoil`,
-`inlet`, `outlet`, `limits`, `zm` and `zp`. The cells form the region `fluid`.
+a mesh of AirfoilGmsh as a CGNS file. Each physical group becomes one boundary with the group's name: `inlet`,
+`outlet`, `limits`, `zm` and `zp`, and the airfoil as its sides `airfoil_top`, `airfoil_bottom` and `airfoil_base`.
+A face can be in one boundary only, so with `side_groups = false` the airfoil is one boundary, `airfoil`, instead.
+The cells form the region `fluid`.
 
 ```julia
 using AirfoilGmsh, HDF5
@@ -101,23 +103,24 @@ of each group. `export_cgns` prints them:
 
 | Group | 3D mesh | 2D mesh |
 |---|---|---|
-| `airfoil` | `S_1` | `L_1` |
+| `airfoil` (`side_groups = false`) | `S_1` | `L_1` |
 | `inlet` | `S_2` | `L_2` |
 | `outlet` | `S_3` | `L_3` |
 | `limits` | `S_4` | `L_4` |
 | `zm`, `zp` | `S_5`, `S_6` | |
+| `airfoil_top`, `airfoil_bottom`, `airfoil_base` | | `L_7`, `L_8`, `L_9` |
 | `fluid` (cells) | `V_100` | `S_100` |
 
 The boundaries can be renamed in STAR-CCM+, or later in Julia with `using HDF5` and
 `AirfoilGmsh.name_cgns_boundaries!("case.cgns")`.
 
-A 2D mesh exports too (boundaries `L_1` to `L_4`), for solvers that read 2D CGNS meshes. For STAR-CCM+, use the
+A 2D mesh exports too, for solvers that read 2D CGNS meshes. For STAR-CCM+, use the
 one-layer 3D mesh and *Convert to 2D*.
 
 ## Meshes changed or made elsewhere
 
 `export_cgns` works on any `.msh` file whose cells are in a physical group and whose boundary faces are each in
-exactly one group, for example a mesh of AirfoilGmsh opened in the Gmsh GUI, changed and saved again. Boundary
+exactly one group (the sides of the airfoil aside, see `side_groups`), for example a mesh of AirfoilGmsh opened in the Gmsh GUI, changed and saved again. Boundary
 faces that are in no group are left out of the file.
 
 ## Other formats

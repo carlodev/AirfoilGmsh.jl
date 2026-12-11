@@ -1,7 +1,7 @@
 # The structured C-mesh: transfinite blocks around the airfoil, its refinement band and its wake
 
 """
-    write_structured!(g, m) -> airfoil curves
+    write_structured!(g, m) -> airfoil curves (see write_airfoil!)
 
 The structured mesh: ten transfinite blocks, eleven behind a blunt trailing edge.
 
@@ -12,6 +12,13 @@ the far-field blocks reach the limits y = ±Y_limits, the inlet and the outlet x
 growing by `P_vertical` outward. Along the airfoil the blocks are split at x = 0.07 chords, which makes the
 leading-edge spline (`N_inlet` nodes), and at the trailing edge (`N_airfoil_top`, `N_airfoil_bottom`). Behind the
 trailing edge the wake blocks have `N_shear` nodes growing by `P_shear` downstream.
+
+The leading-edge spline is two curves, split at the leading edge of AirfoilTools (the boundary of `airfoil_top` and
+`airfoil_bottom`, see [`write_airfoil!`](@ref)). Its block keeps its four corners, as one transfinite block of five
+curves, and its `N_inlet` nodes are shared by length between the two halves (`N_le_top + N_le_bottom - 1 =
+N_inlet`, see [`write_le_nodes!`](@ref)): the same blocks, node counts and cells as with one curve, except that a
+node sits exactly on the leading edge. (Splitting the block in two along a line from the leading edge to the band arc
+would have put a node on the arc too, and given the far-field block ahead of it two blocks as well, for nothing.)
 
 The inlet is the half circle of radius `C` from (0, -C) to (0, C), or the line x = X_inlet. With the straight inlet
 the far-field side of the leading-edge block is the polyline (0, Y_limits) → (X_inlet, Y_limits) →
@@ -68,14 +75,19 @@ function write_structured!(g::GeoFile, m::MeshSetup)
     blocks = [m.curved ? [F0t, R0t, R0b, F0b] : [F0t, R0t, R0b, F0b, Ib, It],   # leading edge, far field
               [F0t, F1t, R1t, R0t], [F0b, F1b, R1b, R0b],                       # upper and lower surface, far field
               [F1t, F2t, R2t, R1t], [F1b, F2b, R2b, R1b],                       # wake, far field
-              [R0t, le1, le2, R0b],                                             # leading edge, band
+              nothing,                                                          # leading edge, band (below)
               [R0t, R1t, te1, le1], [R0b, R1b, te2, le2],                       # upper and lower surface, band
               [R1t, R2t, W1, te1], [R1b, R2b, W2, te2]]                         # wake, band
     sharp || push!(blocks, [W1, W2, te2, te1])                                   # behind the blunt base
-    surfaces = [surface!(g, loop_through(g, b)) for b in blocks]
+    # the leading-edge block of the band: its airfoil side is the two halves of the leading-edge spline
+    le_block = [-curve(g, le1, R0t), af.le_top, af.le_bottom, curve(g, le2, R0b), curve(g, R0b, R0t)]
+    surfaces = [b === nothing ? surface!(g, le_block) : surface!(g, loop_through(g, b)) for b in blocks]
 
     section(g, "Node distributions")
-    transfinite_curves!(g, m.curved ? [inlet, arc, af.le] : [arc, af.le], "N_inlet")
+    transfinite_curves!(g, m.curved ? [inlet, arc] : [arc], "N_inlet")
+    write_le_nodes!(g, m)
+    transfinite_curves!(g, [af.le_top], "N_le_top")
+    transfinite_curves!(g, [af.le_bottom], "N_le_bottom")
     if !m.curved
         emit(g, """
         // Straight inlet: the N_inlet nodes of the leading-edge block are spread by length over the limits ahead of
@@ -95,12 +107,14 @@ function write_structured!(g::GeoFile, m::MeshSetup)
     transfinite_curves!(g, to_far_field, "N_vertical", "P_vertical")
     transfinite_curves!(g, wake, "N_shear", "P_shear")
     sharp || transfinite_curves!(g, [af.te, base], "N_edge")
-    for s in surfaces
-        # the leading-edge block of the straight inlet has six curves: its corners are given
-        transfinite_surface!(g, s; corners = s == surfaces[1] && !m.curved ? [F0t, R0t, R0b, F0b] : nothing)
+    for (k, s) in enumerate(surfaces)
+        # blocks with more than four curves get their corners: the far-field leading-edge block of the straight inlet
+        # (six curves) and the leading-edge block of the band (five: the leading edge is two curves)
+        corners = k == 1 && !m.curved ? [F0t, R0t, R0b, F0b] : k == 6 ? [R0t, le1, le2, R0b] : nothing
+        transfinite_surface!(g, s; corners)
     end
     m.quad && recombine!(g, surfaces)
-    return airfoil_curves(af)
+    return af
 end
 
 """
@@ -116,6 +130,8 @@ function check_structured_far_field(m::MeshSetup)
     x_in, y_lim = far_field_box(info)
     ro = m.bl.H_levels
     ro > 0 || throw(ArgumentError("Structured mesh: H_levels must be positive, got $ro"))
+    m.divs.Inlet.numdiv >= 3 || throw(ArgumentError("Structured mesh: Inlet = $(m.divs.Inlet.numdiv) nodes: the leading-edge spline " *
+                                                    "is split at the leading edge, so it needs at least 3"))
     gap = band_clearance(a, info.AoA, ro)
     if gap < MIN_BAND_CLEARANCE * ro
         h = ceil(ro; digits = 2)

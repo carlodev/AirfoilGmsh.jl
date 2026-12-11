@@ -80,12 +80,12 @@ function write_hybrid!(g::GeoFile, m::MeshSetup)
     if m.band
         bnd = write_band!(g, m, band.geom, band.plan, af, far.loop;
                           fuse = fuse === nothing ? nothing : (; far.strip.cap, far.strip.cap_bot, far.strip.cap_top))
-        surfaces, curves = bnd.surfaces, bnd.airfoil_curves
+        surfaces = bnd.surfaces
     else
         section(g, "Far-field surface")
-        surfaces = [surface!(g, far.loop, af.te === nothing ? [af.top, af.le, af.bottom] : [af.top, af.le, af.bottom, -af.te])]
-        curves = airfoil_curves(af)
+        surfaces = [surface!(g, far.loop, airfoil_loop(af))]
     end
+    curves = airfoil_curves(af)
     if m.strip
         section(g, "Structured upstream strip")
         st = far.strip
@@ -155,31 +155,37 @@ function write_hybrid!(g::GeoFile, m::MeshSetup)
         end
         recombine!(g, surfaces)
     end
-    return curves
+    return af
 end
 
 """
     write_leading_edge!(g, m, af)
 
-The leading-edge spline of the field boundary layer: with `curv_turn_deg > 0` no element turns through more than
-`Curv_turn_deg` degrees (Gmsh: 360/Curv_turn_deg elements per 2π of turning), as in VMSAdjoint; its ends take the
-spacing of the neighbouring transfinite curves, so the size blends into them, and Gmsh takes the smallest size
-source, so the curvature only ever refines. With 0, `N_inlet` uniform nodes.
+The two halves of the leading-edge spline of the field boundary layer: with `curv_turn_deg > 0` no element turns
+through more than `Curv_turn_deg` degrees (Gmsh: 360/Curv_turn_deg elements per 2π of turning), as in VMSAdjoint;
+its ends take the spacing of the neighbouring transfinite curves, so the size blends into them, and Gmsh takes the
+smallest size source, so the curvature only ever refines. The leading edge, where the halves meet, takes the size
+the whole spline had there, interpolated by length between its ends. With 0, `N_inlet` uniform nodes, shared by
+length between the halves (see [`write_le_nodes!`](@ref)).
 """
 function write_leading_edge!(g::GeoFile, m::MeshSetup, af)
     if m.sizes.curv_turn_deg == 0
-        transfinite_curves!(g, [af.le], nodes(m, "N_inlet"))
+        write_le_nodes!(g, m)
+        transfinite_curves!(g, [af.le_top], "N_le_top")
+        transfinite_curves!(g, [af.le_bottom], "N_le_bottom")
         return
     end
     a = m.airfoil
     P = a.P
     te, le = a.te, a.le_spline
     polyline(idx) = sum(hypot(P[idx[k+1], 1] - P[idx[k], 1], P[idx[k+1], 2] - P[idx[k], 2]) for k in 1:length(idx)-1)
+    f = le_split_fraction(a)
     comment(g, "Leading edge: sized by curvature (Curv_turn_deg degrees per element at most), blending into the airfoil spacing")
     emit(g, """
     h_top = $(polyline(collect(te[1]:le[1])))/($(nodes(m, "N_airfoil_top")) - 1);
     h_bottom = $(polyline(bottom_points(a)))/($(nodes(m, "N_airfoil_bottom")) - 1);
     MeshSize{$(le[1])} = h_top;
+    MeshSize{$(a.i_le)} = h_top + $f*(h_bottom - h_top);
     MeshSize{$(le[2])} = h_bottom;
     Mesh.MeshSizeFromCurvature = 360/Curv_turn_deg;
     Mesh.MeshSizeMin = Min(h_top, h_bottom)/32;

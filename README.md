@@ -37,7 +37,8 @@ with the package. The meshes follow the conventions of [Gridap](https://github.c
 - **Parametric `.geo`**: angle of attack, domain, node counts and sizes are Gmsh GUI parameters. They can be changed in
   Gmsh or at meshing time, without writing the file again.
 - **Ready for Gridap**: physical groups `airfoil`, `inlet`, `outlet`, `limits`, `zm`, `zp` and `fluid`, with every
-  boundary vertex in exactly one group.
+  boundary vertex in exactly one group, and the sides of the airfoil, `airfoil_top`, `airfoil_bottom` and
+  `airfoil_base`.
 - **No Gmsh installation needed**: meshing runs through the Gmsh library of [Gmsh.jl](https://github.com/JuliaFEM/Gmsh.jl).
 - **Export to STAR-CCM+** and other solvers that read CGNS, with one named boundary per physical group. See
   [Export to STAR-CCM+](#export-to-star-ccm).
@@ -245,12 +246,22 @@ moves the geometry but does not update those counts. Call `create_geofile` again
 | `outlet` | boundary | 3 | x = L |
 | `limits` | boundary | 4 | y = ±C (or ±y of `inlet_corner`), including the far-field corners |
 | `zm`, `zp` | boundary, 3D | 5, 6 | the faces z = 0 and z = Hz (periodic) |
+| `airfoil_top` | boundary, 2D | 7 | the upper surface, from the trailing edge to the leading edge (in `airfoil` too) |
+| `airfoil_bottom` | boundary, 2D | 8 | the lower surface, from the leading edge to the trailing edge (in `airfoil` too) |
+| `airfoil_base` | boundary, 2D | 9 | the base of a blunt trailing edge (in `airfoil` too) |
 | `fluid` | domain | 100 | every cell |
 
 The boundary is sorted by bounding box, so the groups stay right when the angle of attack or the domain is changed
-in the GUI. Every boundary curve and point belongs to exactly one group, as Gridap needs to set Dirichlet conditions
-consistently; the corners shared by the inlet or outlet and the limits belong to `limits`. In 3D, `zp` holds
-surfaces only: its curves and points are glued to their `zm` copies.
+in the GUI. Every boundary curve and point belongs to exactly one of `airfoil`, `inlet`, `outlet`, `limits`, `zm`
+and `zp`, as Gridap needs to set Dirichlet conditions consistently; the corners shared by the inlet or outlet and
+the limits belong to `limits`. In 3D, `zp` holds surfaces only: its curves and points are glued to their `zm` copies.
+
+The sides of the airfoil, `airfoil_top`, `airfoil_bottom` and `airfoil_base`, split `airfoil` at the leading
+edge of AirfoilTools (the point farthest from the trailing edge): each face of `airfoil` is in exactly one of
+them, the leading edge is in `airfoil_top` and `airfoil_bottom`, and each corner of a blunt base is in its side
+and in `airfoil_base`. They overlap `airfoil`, which GridapGmsh allows, so a solver can set its wall condition
+on `airfoil` and take the pressure or the shape sensitivity per side. The split is the same on every mesh of
+the same points, with no geometric rule: it is the leading edge of the points.
 
 [`examples/07_gridap_potential_flow.jl`](examples/07_gridap_potential_flow.jl) solves potential flow around an
 airfoil with these tags as boundary conditions.
@@ -269,8 +280,9 @@ thickness `bl_height(Re, chord)`. See `boundary_layer_characteristics`.
 ## Export to STAR-CCM+
 
 `export_cgns` writes a mesh as a CGNS file for Simcenter STAR-CCM+ and other solvers that read CGNS. Each physical
-group becomes one boundary with the group's name: `airfoil`, `inlet`, `outlet`, `limits`, `zm`, `zp`. The cells
-form the region `fluid`.
+group becomes one boundary with the group's name: `inlet`, `outlet`, `limits`, `zm`, `zp`, and the airfoil as its
+sides `airfoil_top`, `airfoil_bottom`, `airfoil_base` (or as one boundary `airfoil`, with `side_groups = false`).
+The cells form the region `fluid`.
 
 You need:
 - **a Gmsh executable built with CGNS**, such as the official build from [gmsh.info](https://gmsh.info): download

@@ -24,8 +24,9 @@ quadrilaterals (`QUAD()`, hexahedra `HEX()` in 3D) or triangles (`TRI()`, tetrah
 as GridapGmsh needs. In 3D the 2D mesh is extruded over the span `Hz` in `Nz` layers and is periodic in z.
 
 Physical groups (see [`write_boundaries!`](@ref)): `fluid`, `airfoil`, `inlet`, `outlet`, `limits`, and in 3D `zm`
-(z = 0) and `zp` (z = Hz). Every boundary curve and point is in exactly one group; the far-field corners belong to
-`limits`.
+(z = 0) and `zp` (z = Hz). Every boundary curve and point is in exactly one of them; the far-field corners belong to
+`limits`. On top of them, the sides of the airfoil split `airfoil` at the leading edge of AirfoilTools: `airfoil_top`,
+`airfoil_bottom` and, for a blunt trailing edge, `airfoil_base`.
 
 The parameters the mesh uses (AoA, sizes, node counts, ...) are GUI parameters of the `.geo` (`Parameters/...`): they
 can be changed in Gmsh, or when meshing with [`create_msh`](@ref)`(geo; params = Dict("AoA" => 8.0))`.

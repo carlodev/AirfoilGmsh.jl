@@ -22,6 +22,12 @@ mktempdir() do dir
         @test_throws ArgumentError create_geofile(csv, divs, DomainInfo(dimension = 2, hybrid = true, upstream_mesh = :structured), bl)
         @test_throws ArgumentError create_geofile(csv, divs, DomainInfo(dimension = 2, hybrid = true, upstream_mesh = :structured), bl,
                                                   HybridSizes(upstream_length = 1.0))
+        # the leading-edge spline is split at the leading edge: Inlet needs 3 nodes where it is used
+        @test_throws ArgumentError create_geofile(csv, DomainMeshDivisions(Inlet = DomainDivision(2, 1.0)), DomainInfo(dimension = 2),
+                                                  BoundaryLayer())
+        @test_throws ArgumentError create_geofile(csv, DomainMeshDivisions(Inlet = DomainDivision(2, 1.0)), hyb, bl,
+                                                  HybridSizes(curv_turn_deg = 0.0))
+        @test create_geofile(csv, DomainMeshDivisions(Inlet = DomainDivision(2, 1.0)), hyb, bl) isa String   # not used there
         # the structured band must fit inside the domain
         @test_throws ArgumentError create_geofile(csv, divs, DomainInfo(dimension = 2, hybrid = true, bl_mesh = :structured), bl,
                                                   HybridSizes(strip_length = 10.0))

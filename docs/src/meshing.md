@@ -74,14 +74,24 @@ clean Gmsh session, so a parameter set for one mesh never leaks into the next.
 | `outlet` | boundary | 3 | x = L |
 | `limits` | boundary | 4 | y = ±C (or ±y of `inlet_corner`), including the far-field corners |
 | `zm`, `zp` | boundary, 3D | 5, 6 | the faces z = 0 and z = Hz (periodic) |
+| `airfoil_top` | boundary, 2D | 7 | the upper surface, from the trailing edge to the leading edge (in `airfoil` too) |
+| `airfoil_bottom` | boundary, 2D | 8 | the lower surface, from the leading edge to the trailing edge (in `airfoil` too) |
+| `airfoil_base` | boundary, 2D | 9 | the base of a blunt trailing edge (in `airfoil` too) |
 | `fluid` | domain | 100 | every cell |
 
 The boundary entities are sorted into groups by their bounding boxes. The groups therefore stay right when the
 angle of attack or the domain is changed in the GUI or through `params`.
 
-Every boundary curve and point belongs to exactly one group, so Dirichlet conditions are set consistently. The
-corners shared by the inlet or the outlet and the limits belong to `limits`. In 3D, `zp` holds surfaces only: its
-curves and points are glued to their `zm` copies by the periodicity.
+Every boundary curve and point belongs to exactly one of `airfoil`, `inlet`, `outlet`, `limits`, `zm` and `zp`, so
+Dirichlet conditions are set consistently. The corners shared by the inlet or the outlet and the limits belong to
+`limits`. In 3D, `zp` holds surfaces only: its curves and points are glued to their `zm` copies by the periodicity.
+
+The sides of the airfoil, `airfoil_top`, `airfoil_bottom` and `airfoil_base`, split `airfoil` at the leading
+edge of AirfoilTools (the point farthest from the trailing edge): each face of `airfoil` is in exactly one of
+them, the leading edge is in `airfoil_top` and `airfoil_bottom`, and each corner of a blunt base is in its side
+and in `airfoil_base`. They overlap `airfoil`, which GridapGmsh allows, so a solver can set its wall condition
+on `airfoil` and take the pressure or the shape sensitivity per side. The split is the same on every mesh of
+the same points, with no geometric rule: it is the leading edge of the points.
 
 ## Using the mesh in Gridap
 

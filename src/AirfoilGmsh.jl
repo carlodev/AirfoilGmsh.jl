@@ -11,7 +11,8 @@ with [AirfoilTools](https://github.com/carlodev/AirfoilTools.jl)), [`create_geof
   unstructured far field refined around the wake and, optionally, upstream of the leading edge,
 
 in 2D (quadrilaterals or triangles) or 3D (hexahedra or tetrahedra, extruded over the span and periodic in z), with
-the physical groups `airfoil`, `inlet`, `outlet`, `limits` (and `zm`, `zp` in 3D) and `fluid`.
+the physical groups `airfoil`, `inlet`, `outlet`, `limits` (and `zm`, `zp` in 3D) and `fluid`, and the sides of the
+airfoil, `airfoil_top`, `airfoil_bottom` and `airfoil_base`, split at the leading edge of AirfoilTools.
 [`create_msh`](@ref) meshes it with the Gmsh library bundled with the package, so Gmsh need not be installed.
 """
 module AirfoilGmsh

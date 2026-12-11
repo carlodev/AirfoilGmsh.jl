@@ -119,8 +119,8 @@ end
     band_geometry(Airfoil) -> NamedTuple
 
 Evaluate the airfoil splines as the .geo builds them (OpenCASCADE, with the Gmsh library of
-GridapGmsh) in airfoil coordinates: the outward unit normal at every data point, the nose (the data
-point with the smallest x, where the leading-edge spline is split), arclength and tangent angle on
+GridapGmsh) in airfoil coordinates: the outward unit normal at every data point, the nose (the leading
+edge of AirfoilTools, `i_le`, where the leading-edge spline is split), arclength and tangent angle on
 both halves of the leading-edge spline, the length of the upper and lower splines, and the largest
 concave curvature (an offset further than its radius would fold).
 """
@@ -129,7 +129,7 @@ function band_geometry(Airfoil::GeoAirfoil)
     num = Airfoil.num
     te, le = Airfoil.te, Airfoil.le_spline
     bottom_idx = is_sharp(Airfoil) ? [collect(le[2]:num); te[1]] : collect(le[2]:te[2])
-    nose = le[1] - 1 + argmin(P[le[1]:le[2], 1])
+    nose = Airfoil.i_le
     area = sum(P[i, 1] * P[mod1(i + 1, num), 2] - P[mod1(i + 1, num), 1] * P[i, 2] for i in 1:num) / 2
     sgn = area > 0 ? 1.0 : -1.0   # counterclockwise points: the outward normal is the tangent turned clockwise
 
@@ -395,17 +395,16 @@ function band_plan(m::MeshSetup, geom; fuse = nothing)
 end
 
 """
-    write_band!(g, m, geom, plan, af, far_loop; fuse = nothing) -> (; surfaces, edge_curves, airfoil_curves, n_le)
+    write_band!(g, m, geom, plan, af, far_loop; fuse = nothing) -> (; surfaces, edge_curves, n_le)
 
 Write the structured band of [`band_plan`](@ref), its wake strip and the unstructured surface around them, which
 `far_loop` (signed curves) closes on the outside. `af` are the airfoil curves. Returns all the surfaces (the
 unstructured one first), the curves on the outline of the band and strip (the edges of the unstructured surface
-inside the far field), the airfoil curves (the leading-edge spline is split at the nose into `le_A` and `le_B`), and
-the number of leading-edge elements.
+inside the far field), and the number of leading-edge elements.
 
 The band is the airfoil offset outward by `Refinement_offset`, in four transfinite blocks: upper surface, the two
-halves of the leading-edge spline (split at the nose with OCC `BooleanFragments`: two independent splines kinked by
-up to 22° on sparse data), lower surface. Behind the trailing edge it continues as the wake strip, `Strip_length`
+halves of the leading-edge spline (`le_top` and `le_bottom`, split at the nose, the leading edge of AirfoilTools, see
+[`write_airfoil!`](@ref)), lower surface. Behind the trailing edge it continues as the wake strip, `Strip_length`
 chords long along the free stream: two blocks (three behind a blunt base) with the same nodes across.
 
 `fuse = (; cap, cap_bot, cap_top)` fuses the upstream strip with the band: a transfinite block from the strip end,
@@ -430,24 +429,6 @@ function write_band!(g::GeoFile, m::MeshSetup, geom, p, af, far_loop::Vector; fu
     below are computed by AirfoilGmsh: changing Strip_length or the airfoil nodes in the GUI does not update them.
     Leading edge, split at the nose: $(p.nA) + $(p.nB) elements, $(round(p.h_nose, sigdigits = 3)) at the nose ($(round(m.sizes.curv_turn_deg, sigdigits = 3))
     degrees per element at most); wake strip: $(p.n_s) elements""")
-    emit(g, """
-    band_le[] = BooleanFragments{ Curve{$(af.le)}; Delete; }{ Point{$nose}; Delete; };
-    band_b[] = Abs(Boundary{ Curve{band_le[0]}; });
-    If (band_b[0] == $(le[1]) || band_b[1] == $(le[1]))
-      le_A = band_le[0]; le_B = band_le[1];
-    Else
-      le_A = band_le[1]; le_B = band_le[0];
-    EndIf
-    band_b[] = Abs(Boundary{ Curve{le_A}; });
-    If (band_b[0] != $(le[1]))
-      le_A = -le_A;
-    EndIf
-    band_b[] = Abs(Boundary{ Curve{le_B}; });
-    If (band_b[0] != $nose)
-      le_B = -le_B;
-    EndIf
-    """)
-    skip_curves!(g, 2)   # the two fragments
 
     # Offset points, written so that they follow AoA and Refinement_offset
     offset(i, n) = point!(g, rot_x("$(P[i, 1]) + Refinement_offset*($(n[1]))", "$(P[i, 2]) + Refinement_offset*($(n[2]))"),
@@ -501,8 +482,8 @@ function write_band!(g::GeoFile, m::MeshSetup, geom, p, af, far_loop::Vector; fu
         s_outer = surface!(g, [far_loop[1:k-1]; -fuse_bot; hole[4:end]; hole[1]; fuse_top; far_loop[k+1:end]])
     end
     band = [surface!(g, [af.top, n_le1, -off_top, -n_tet]),
-            surface!(g, ["le_A", n_nose, -off_A, -n_le1]),
-            surface!(g, ["le_B", n_le2, -off_B, -n_nose]),
+            surface!(g, [af.le_top, n_nose, -off_A, -n_le1]),
+            surface!(g, [af.le_bottom, n_le2, -off_B, -n_nose]),
             surface!(g, [af.bottom, n_teb, -off_bot, -n_le2])]
     for (b, (i, o, up, _)) in enumerate(blocks)
         push!(band, surface!(g, [rails[i], cap_lines[b], -rails[o], -up]))
@@ -513,8 +494,8 @@ function write_band!(g::GeoFile, m::MeshSetup, geom, p, af, far_loop::Vector; fu
     transfinite_curves!(g, [n_le1, n_nose, n_le2, n_tet, n_teb], nodes(m, "N_refinement"), "P_refinement")
     transfinite_curves!(g, [off_top], nodes(m, "N_airfoil_top"))
     transfinite_curves!(g, [off_bot], nodes(m, "N_airfoil_bottom"))
-    transfinite_curves!(g, ["le_A", off_A], p.nA + 1, 1 / p.qA)
-    transfinite_curves!(g, ["le_B", off_B], p.nB + 1, p.qB)
+    transfinite_curves!(g, [af.le_top, off_A], p.nA + 1, 1 / p.qA)
+    transfinite_curves!(g, [af.le_bottom, off_B], p.nB + 1, p.qB)
     transfinite_curves!(g, rails, p.n_s + 1, p.r_s)
     for (c, (_, _, _, ncap)) in zip(cap_lines, blocks)
         transfinite_curves!(g, [c], ncap)   # uniform across the cap
@@ -528,7 +509,5 @@ function write_band!(g::GeoFile, m::MeshSetup, geom, p, af, far_loop::Vector; fu
         transfinite_surface!(g, s_fuse; corners = [fuse.cap_bot, fuse.cap_top, off[le[1]], off[le[2]]])
         push!(band, s_fuse)
     end
-    af_curves = [af.top, "Abs(le_A)", "Abs(le_B)", af.bottom]
-    sharp || push!(af_curves, af.te)
-    return (; surfaces = [s_outer; band], edge_curves = [abs(c) for c in edge], airfoil_curves = af_curves, n_le = p.nA + p.nB)
+    return (; surfaces = [s_outer; band], edge_curves = [abs(c) for c in edge], n_le = p.nA + p.nB)
 end
