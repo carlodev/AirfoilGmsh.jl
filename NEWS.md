@@ -13,10 +13,11 @@ reads and writes the coordinates, finds the trailing and leading edge, and holds
 - `create_geofile(...; dir, name)` writes `<dir>/<name>_2D.geo` (and so on). For a CSV file the defaults are its
   folder and its name, as before; for points and designs the current folder and the airfoil name (`"airfoil"` if it
   has none). `dir` is made if needed.
-- **The sides of the airfoil** as physical groups, on top of `airfoil` (2D): `airfoil_top` (tag 7), `airfoil_bottom`
-  (8) and, for a blunt trailing edge, `airfoil_base` (9), each with its curves and their end points. They split
-  `airfoil` at the leading edge of AirfoilTools: each face of `airfoil` is in one of them, the leading edge is in
-  both `airfoil_top` and `airfoil_bottom`, and each corner of a blunt base in its side and in the base. The other
+- **The sides of the airfoil** as physical groups, on top of `airfoil`: `airfoil_top` (tag 7), `airfoil_bottom` (8)
+  and, for a blunt trailing edge, `airfoil_base` (9), each with its curves and their end points (in 3D: the surfaces
+  extruded from them, with their curves and points). They split `airfoil` at the leading edge of AirfoilTools: each
+  face of `airfoil` is in one of them, the leading edge (a line along the span in 3D) is in both `airfoil_top` and
+  `airfoil_bottom`, and each corner of a blunt base in its side and in the base. The other
   groups are unchanged.
 - `export_cgns(...; side_groups = true)`: the airfoil is exported as its sides (default) or, with `false`, as one
   boundary `airfoil`. A face can be in one CGNS boundary only.
@@ -52,7 +53,7 @@ reads and writes the coordinates, finds the trailing and leading edge, and holds
   path: `_, geo = create_geofile(...)` becomes `geo = create_geofile(...)`.
 - The curve tags of the `.geo` after the airfoil change (the leading edge is two curves). The physical groups do not
   depend on them.
-- `export_cgns` exports the airfoil of a 2D mesh as its sides by default; `side_groups = false` gives the single
+- `export_cgns` exports the airfoil as its sides by default; `side_groups = false` gives the single
   boundary `airfoil` of 0.2.
 - AirfoilGmsh's own `AirfoilPoints` (a Selig matrix with leading- and trailing-edge indices) is replaced by
   AirfoilTools' type of the same name, see above. Its fields `coordinates`, `num`, `leading_edge` and

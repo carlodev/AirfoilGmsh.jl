@@ -246,9 +246,9 @@ moves the geometry but does not update those counts. Call `create_geofile` again
 | `outlet` | boundary | 3 | x = L |
 | `limits` | boundary | 4 | y = ±C (or ±y of `inlet_corner`), including the far-field corners |
 | `zm`, `zp` | boundary, 3D | 5, 6 | the faces z = 0 and z = Hz (periodic) |
-| `airfoil_top` | boundary, 2D | 7 | the upper surface, from the trailing edge to the leading edge (in `airfoil` too) |
-| `airfoil_bottom` | boundary, 2D | 8 | the lower surface, from the leading edge to the trailing edge (in `airfoil` too) |
-| `airfoil_base` | boundary, 2D | 9 | the base of a blunt trailing edge (in `airfoil` too) |
+| `airfoil_top` | boundary | 7 | the upper surface, from the trailing edge to the leading edge (in `airfoil` too) |
+| `airfoil_bottom` | boundary | 8 | the lower surface, from the leading edge to the trailing edge (in `airfoil` too) |
+| `airfoil_base` | boundary | 9 | the base of a blunt trailing edge (in `airfoil` too) |
 | `fluid` | domain | 100 | every cell |
 
 The boundary is sorted by bounding box, so the groups stay right when the angle of attack or the domain is changed

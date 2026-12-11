@@ -27,12 +27,12 @@ and point on z = Hz is the periodic copy of one on z = 0, and GridapGmsh glues t
 element it reads. So `zp` holds surfaces only, and a glued vertex or edge keeps the label of its z = 0 copy (or the
 same lateral group).
 
-The sides of the airfoil refine `airfoil` (2D): `airfoil_top` (the upper surface, from the trailing edge to the
-leading edge of AirfoilTools), `airfoil_bottom` (the lower surface) and, for a blunt trailing edge, `airfoil_base`,
-each with its curves and their end points. Their curves are in `airfoil` too: a physical group of GridapGmsh is a
-list of entities, so groups may overlap. The leading edge is in `airfoil_top` and `airfoil_bottom`, and each corner
-of a blunt base is in its side and in `airfoil_base`. Their union is `airfoil`, and each curve of `airfoil` is in one
-of them.
+The sides of the airfoil refine `airfoil`: `airfoil_top` (the upper surface, from the trailing edge to the leading
+edge of AirfoilTools), `airfoil_bottom` (the lower surface) and, for a blunt trailing edge, `airfoil_base`, each with
+its curves and points (in 3D: its surfaces, extruded from the curves, with their curves and points). They are in
+`airfoil` too: a physical group of GridapGmsh is a list of entities, so groups may overlap. The leading edge (a line
+along the span in 3D) is in `airfoil_top` and `airfoil_bottom`, and each corner of a blunt base is in its side and
+in `airfoil_base`. Their union is `airfoil`, and each face of `airfoil` is in one of them.
 """
 function write_boundaries!(g::GeoFile, m::MeshSetup, af)
     d = m.info.dimension
@@ -123,25 +123,50 @@ function write_boundaries!(g::GeoFile, m::MeshSetup, af)
             emit(g, "If (#$(v(kind, n))[] > 0)\n  Physical $kind(\"$n\", $id) = {$(v(kind, n))[]};\nEndIf\n")
         end
     end
-    d == 2 && write_side_groups!(g, af)
+    write_side_groups!(g, af, d)
     return nothing
 end
 
 """
-    write_side_groups!(g, af)
+    write_side_groups!(g, af, d)
 
-The physical groups of the sides of the airfoil in 2D (see [`write_boundaries!`](@ref)): each side's curves, and
-their end points.
+The physical groups of the sides of the airfoil (see [`write_boundaries!`](@ref)). In 2D: each side's curves, and
+their end points. In 3D: the surfaces extruded from each side's curves, their curves and their points (on z = Hz too,
+as for `airfoil`: GridapGmsh glues them to their z = 0 copies). The surface of a curve is the surface of `airfoil`
+with the same bounding box in x and y.
 """
-function write_side_groups!(g::GeoFile, af)
-    comment(g, "The sides of the airfoil: in airfoil too, split at the leading edge (the LE point is in both)")
+function write_side_groups!(g::GeoFile, af, d::Int)
+    comment(g, "The sides of the airfoil: in airfoil too, split at the leading edge (the LE $(d == 2 ? "point" : "line") is in both)")
     sides = airfoil_sides(af)
     for (side, n) in SIDE_GROUPS
         curves = getfield(sides, side)
         isempty(curves) && continue   # no base on a sharp trailing edge
         id = findfirst(==(n), BOUNDARY_GROUPS)
         list = join(fmt.(string.(curves)), ", ")
-        emit(g, "Physical Curve(\"$n\", $id) = {$list};\n")
-        emit(g, "Physical Point(\"$n\", $id) = {Unique(Abs(Boundary{ Curve{$list}; }))};\n")
+        if d == 2
+            emit(g, "Physical Curve(\"$n\", $id) = {$list};\n")
+            emit(g, "Physical Point(\"$n\", $id) = {Unique(Abs(Boundary{ Curve{$list}; }))};\n")
+            continue
+        end
+        emit(g, """
+        side_c[] = {$list};
+        side_s[] = {};
+        For side_i In {0:#side_c[]-1}
+          side_cb[] = BoundingBox Curve{side_c[side_i]};
+          For side_j In {0:#bnd_s_airfoil[]-1}
+            side_sb[] = BoundingBox Surface{bnd_s_airfoil[side_j]};
+            If (Fabs(side_sb[0] - side_cb[0]) < bnd_tol && Fabs(side_sb[1] - side_cb[1]) < bnd_tol && Fabs(side_sb[3] - side_cb[3]) < bnd_tol && Fabs(side_sb[4] - side_cb[4]) < bnd_tol)
+              side_s[] += bnd_s_airfoil[side_j];
+            EndIf
+          EndFor
+        EndFor
+        If (#side_s[] != #side_c[])
+          Error("AirfoilGmsh: found %g surfaces of $n, for %g curves", #side_s[], #side_c[]);
+        EndIf
+        side_cs[] = Unique(Abs(Boundary{ Surface{side_s[]}; }));
+        Physical Surface("$n", $id) = {side_s[]};
+        Physical Curve("$n", $id) = {side_cs[]};
+        Physical Point("$n", $id) = {Unique(Abs(Boundary{ Curve{side_cs[]}; }))};
+        """)
     end
 end

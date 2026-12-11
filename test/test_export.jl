@@ -30,7 +30,7 @@ mktempdir() do dir
     @testset "one entity per physical group" begin
         # (dimension, cells, the far field, the sides of the airfoil)
         for (d, cells, far, sides) in ((2, :quad, ["inlet", "outlet", "limits"], ["airfoil_top", "airfoil_bottom"]),
-                                       (3, :hex, ["inlet", "outlet", "limits", "zm", "zp"], String[]))
+                                       (3, :hex, ["inlet", "outlet", "limits", "zm", "zp"], ["airfoil_top", "airfoil_bottom"]))
             geo = create_geofile(csv, EXPORT_DIVS, DomainInfo(dimension = d, elements = cells, Hz = 0.01), EXPORT_BL)
             msh = create_msh(geo)
             before = group_summary(msh)
@@ -99,7 +99,7 @@ mktempdir() do dir
                 cgns_children(base[only(cgns_children(base, "Zone_t"))]["ZoneBC"], "BC_t")
             end
             out = export_cgns(msh; gmsh_exe = exe, output = joinpath(dir, "export.cgns"))
-            @test bcs(out) == ["airfoil", "inlet", "limits", "outlet", "zm", "zp"]
+            @test bcs(out) == ["airfoil_bottom", "airfoil_top", "inlet", "limits", "outlet", "zm", "zp"]
             # 2D: the airfoil as its sides, or whole
             msh2 = create_msh(create_geofile(csv, EXPORT_DIVS, DomainInfo(dimension = 2, elements = :quad), EXPORT_BL))
             @test bcs(export_cgns(msh2; gmsh_exe = exe, output = joinpath(dir, "sides.cgns"))) ==

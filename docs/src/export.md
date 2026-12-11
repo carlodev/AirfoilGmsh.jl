@@ -108,7 +108,7 @@ of each group. `export_cgns` prints them:
 | `outlet` | `S_3` | `L_3` |
 | `limits` | `S_4` | `L_4` |
 | `zm`, `zp` | `S_5`, `S_6` | |
-| `airfoil_top`, `airfoil_bottom`, `airfoil_base` | | `L_7`, `L_8`, `L_9` |
+| `airfoil_top`, `airfoil_bottom`, `airfoil_base` | `S_7`, `S_8`, `S_9` | `L_7`, `L_8`, `L_9` |
 | `fluid` (cells) | `V_100` | `S_100` |
 
 The boundaries can be renamed in STAR-CCM+, or later in Julia with `using HDF5` and

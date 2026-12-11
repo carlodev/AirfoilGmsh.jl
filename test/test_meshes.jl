@@ -123,7 +123,7 @@ function check_mesh(dir, name, cell, args...; label = "")
     @test sum(∫(1)Measure(Ω, 2)) ≈ (far_field_area(info) - area) * span rtol = 5e-3
     Γ = BoundaryTriangulation(model, tags = "airfoil")
     @test sum(∫(1)Measure(Γ, 2)) ≈ perimeter * span rtol = 5e-3
-    d == 2 && check_sides(model, csv, info)
+    check_sides(model, csv, info)
 
     if d == 2
         # every boundary vertex is in exactly one of the groups: the Dirichlet DOFs of the groups, together and one by
@@ -177,6 +177,9 @@ mktempdir() do dir
         @test nhex == nquad * DIVS.Nz.numdiv
         check_mesh(dir, "E387", "Tetrahedron", DIVS, DomainInfo(dimension = 3, elements = :tetra, inlet_shape = :straight),
                    BL_STRUCTURED; label = "structured 3D tetra, straight inlet")
+        # the sides in 3D with a blunt base, turned by the angle of attack
+        check_mesh(dir, "NACA6422", "Hexahedron", DIVS, DomainInfo(dimension = 3, elements = :hex, AoA = 8.0), BL_STRUCTURED;
+                   label = "structured 3D hex, blunt, AoA 8")
     end
 
     @testset "structured, chord 2" begin
