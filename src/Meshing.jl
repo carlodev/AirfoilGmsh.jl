@@ -38,7 +38,7 @@ does not need to be installed) and write the mesh to `output`, in the Gmsh 4 for
 changed without writing the `.geo` again. Keys may be given with or without the `Parameters/` prefix; the angle of
 attack is `"AoA"`. A key the `.geo` does not define is an error.
 ```julia
-_, geo = create_geofile("naca0012.csv", DomainInfo(dimension = 2))
+geo = create_geofile("naca0012.csv", DomainInfo(dimension = 2))
 msh = create_msh(geo)                                                    # naca0012_2D.msh
 msh8 = create_msh(geo; params = Dict("AoA" => 8.0), output = "naca0012_AoA8.msh")
 ```

@@ -17,15 +17,10 @@ mutable struct GeoFile
 end
 GeoFile() = GeoFile(IOBuffer(), 0, 0, 0, 0, Dict{Int,NTuple{2,Int}}())
 
-"Write `filename` from the .geo text of `g`. Returns the (closed) stream, as `create_geofile` always has."
+"Write `filename` from the .geo text of `g`. Returns `filename`."
 function save(g::GeoFile, filename::AbstractString)
-    io = open(filename, "w")
-    try
-        write(io, take!(g.io))
-    finally
-        close(io)
-    end
-    return io
+    open(io -> write(io, take!(g.io)), filename, "w")
+    return filename
 end
 
 # A number or a .geo expression

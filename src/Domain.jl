@@ -1,10 +1,10 @@
 # What every mesh shares: the checked options, the parameters at the top of the .geo, and the airfoil
 
 """
-    MeshSetup(filename, divs, info, bl, sizes)
+    MeshSetup(airfoil, name, divs, info, bl, sizes)
 
-The options of one mesh, checked, with the airfoil read from `filename` (a [`GeoAirfoil`](@ref AirfoilGmsh.GeoAirfoil))
-and the choices that follow from them.
+The options of one mesh, checked, with the airfoil (a [`GeoAirfoil`](@ref AirfoilGmsh.GeoAirfoil) named `name`, from
+the CSV file or the `AirfoilPoints` `airfoil`) and the choices that follow from them.
 `sizes` is `nothing` for the structured mesh and a `HybridSizes` for the hybrid one.
 """
 struct MeshSetup
@@ -21,11 +21,11 @@ struct MeshSetup
     box::Bool       # hybrid, with the upstream box (upstream_length > 0)
 end
 
-function MeshSetup(filename::String, divs::DomainMeshDivisions, info::DomainInfo, bl::BoundaryLayer,
+function MeshSetup(source::AirfoilSource, name::String, divs::DomainMeshDivisions, info::DomainInfo, bl::BoundaryLayer,
                    sizes::Union{Nothing,HybridSizes})
     hybrid = sizes !== nothing
     check_options(info, bl, sizes)
-    airfoil = GeoAirfoil(filename, info.chord)
+    airfoil = GeoAirfoil(source, info.chord, name)
     m = MeshSetup(airfoil, info, divs, bl, sizes, hybrid, info.elements isa Union{QUAD,HEX}, info.inlet_shape == :curved,
                   hybrid && info.bl_mesh == :structured, hybrid && info.upstream_mesh == :structured,
                   hybrid && sizes.upstream_length > 0)

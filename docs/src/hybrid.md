@@ -29,7 +29,7 @@ divs = DomainMeshDivisions(Airfoil_Top = DomainDivision(120, 1.0), Airfoil_Botto
 info = DomainInfo(dimension = 2, AoA = 4.0, elements = :tri, hybrid = true)
 bl = BoundaryLayer(H_levels = 0.02, N_levels = 15, G = 1.15)
 sizes = HybridSizes(farfield = 0.5, wake = 0.04, upstream = 0.08, upstream_length = 6.0, upstream_width = 0.4)
-_, geo = create_geofile("sd7003s.csv", divs, info, bl, sizes)
+geo = create_geofile("sd7003s.csv", divs, info, bl, sizes)
 create_msh(geo)
 ```
 
@@ -53,7 +53,7 @@ The result has only quadrilaterals (hexahedra in 3D), for sharp and blunt traili
 ```julia
 info = DomainInfo(dimension = 2, AoA = 4.0, elements = :quad, hybrid = true, bl_mesh = :structured)
 sizes = HybridSizes(farfield = 0.5, wake = 0.04, wake_width = 0.15, strip_length = 0.5)
-_, geo = create_geofile("sd7003s.csv", divs, info, bl, sizes)
+geo = create_geofile("sd7003s.csv", divs, info, bl, sizes)
 element_counts(create_msh(geo))      # Dict("Quadrilateral" => ...)
 ```
 

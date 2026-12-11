@@ -40,7 +40,7 @@ mktempdir() do dir
         @test err isa ArgumentError && occursin("cuts through the airfoil", err.msg)
         # the thickness it suggests works
         h = parse(Float64, match(r"H_levels = ([0-9.]+), \.\.\.", err.msg)[1])
-        @test endswith(create_geofile(thick, divs, DomainInfo(dimension = 2), BoundaryLayer(H_levels = h, N_levels = 25, G = 1.12))[2],
+        @test endswith(create_geofile(thick, divs, DomainInfo(dimension = 2), BoundaryLayer(H_levels = h, N_levels = 25, G = 1.12)),
                        "NACA6422_2D.geo")
         naca = write_airfoil_csv(joinpath(dir, "naca4412.csv"), naca4("4412")...)
         @test_throws ArgumentError create_geofile(naca, divs, DomainInfo(dimension = 2), BoundaryLayer(H_levels = 0.05, N_levels = 25, G = 1.1))
@@ -66,18 +66,37 @@ mktempdir() do dir
     end
 
     @testset "return value" begin
-        io, geo = create_geofile(csv, DomainInfo(dimension = 2))
-        @test geo == geo2 && isfile(geo) && !isopen(io)
-        @test endswith(create_geofile(csv, divs, hyb, bl)[2], "sd7003s_2D_hybrid.geo")
-        @test endswith(create_geofile(csv, DomainInfo(dimension = 3))[2], "sd7003s_3D.geo")
-        @test endswith(create_geofile(csv)[2], "sd7003s_3D.geo")   # 3D by default
-        @test endswith(create_geofile(csv, divs)[2], "sd7003s_3D.geo")
-        @test endswith(create_geofile(csv, BoundaryLayer(H_levels = 0.2, N_levels = 30, G = 1.1))[2], "sd7003s_3D.geo")
+        geo = create_geofile(csv, DomainInfo(dimension = 2))
+        @test geo == geo2 && isfile(geo)
+        @test endswith(create_geofile(csv, divs, hyb, bl), "sd7003s_2D_hybrid.geo")
+        @test endswith(create_geofile(csv, DomainInfo(dimension = 3)), "sd7003s_3D.geo")
+        @test endswith(create_geofile(csv), "sd7003s_3D.geo")   # 3D by default
+        @test endswith(create_geofile(csv, divs), "sd7003s_3D.geo")
+        @test endswith(create_geofile(csv, BoundaryLayer(H_levels = 0.2, N_levels = 30, G = 1.1)), "sd7003s_3D.geo")
         t = read(geo2, String)
         @test occursin("SetFactory(\"OpenCASCADE\");", t)
         @test occursin("structured C-mesh of sd7003s: 2D, quadrilaterals, curved inlet", t)
         @test occursin("Name \"Parameters/AoA\"", t) && occursin("Physical Surface(\"fluid\", 100)", t)
         # only the parameters the mesh uses are written
         @test !occursin("Size_farfield", t) && !occursin("Hz = DefineNumber", t)
+    end
+
+    @testset "where the .geo goes" begin
+        # a file: next to it, named after it, unless dir and name say otherwise (dir is made if needed)
+        sub = joinpath(dir, "out", "geo")
+        @test create_geofile(csv, DomainInfo(dimension = 2); dir = sub) == joinpath(sub, "sd7003s_2D.geo")
+        @test create_geofile(csv, DomainInfo(dimension = 2); name = "wing") == joinpath(dir, "wing_2D.geo")
+        @test read(joinpath(sub, "sd7003s_2D.geo"), String) == read(geo2, String)
+        # points: in the current folder, named after the airfoil, or "airfoil" when it has none
+        ap = AirfoilPoints(read_airfoil(csv)...)
+        cd(dir) do
+            @test create_geofile(ap, DomainInfo(dimension = 2)) == joinpath(pwd(), "airfoil_2D.geo")
+            @test create_geofile(AirfoilPoints(ap.xu, ap.yu, ap.xl, ap.yl; name = "sd"), DomainInfo(dimension = 2)) ==
+                  joinpath(pwd(), "sd_2D.geo")
+        end
+        @test isfile(joinpath(dir, "airfoil_2D.geo")) && isfile(joinpath(dir, "sd_2D.geo"))
+        @test create_geofile(ap, divs, hyb, bl; dir = sub, name = "sd7003s") == joinpath(sub, "sd7003s_2D_hybrid.geo")
+        @test_throws ArgumentError create_geofile(ap, DomainInfo(dimension = 2); dir, name = "")
+        @test_throws ArgumentError create_geofile(joinpath(dir, "sd7003s.dat"), DomainInfo(dimension = 2))   # CSV files only
     end
 end

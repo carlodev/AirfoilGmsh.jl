@@ -1,7 +1,8 @@
 # Airfoil coordinates
 
-[`create_geofile`](@ref) reads the airfoil from a CSV file. This page shows the accepted CSV format, and how to
-write such a file from a `.dat` file, a URL, a NACA 4-digit code or CST weights.
+[`create_geofile`](@ref) reads the airfoil from a CSV file, or takes its points in memory (an `AirfoilPoints`, or an
+AirfoilTools design such as a `CSTDesign`). This page shows the accepted CSV format, and how to write such a file
+from a `.dat` file, a URL, a NACA 4-digit code or CST weights.
 
 The coordinates are read and written by [AirfoilTools](https://github.com/carlodev/AirfoilTools.jl), which
 AirfoilGmsh builds on. AirfoilGmsh re-exports its airfoil type `AirfoilPoints` and its functions `read_airfoil`,

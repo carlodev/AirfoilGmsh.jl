@@ -54,5 +54,5 @@ scatter!(read_airfoil(coarse)...; ms = 3, msw = 0, label = "coarse input")
 savefig(joinpath(out, "airfoils.png"))
 
 # Every one of them meshes the same way
-_, geo = create_geofile(joinpath(out, "naca2412_coarse_CST.csv"), DomainInfo(dimension = 2))
+geo = create_geofile(joinpath(out, "naca2412_coarse_CST.csv"), DomainInfo(dimension = 2))
 println("meshed ", basename(create_msh(geo)))

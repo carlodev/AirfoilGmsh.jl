@@ -28,19 +28,19 @@ divs = DomainMeshDivisions(
 bl = BoundaryLayer(H_levels = 0.2, N_levels = 30, G = 1.12)
 
 # 3. Curved inlet (default): a half circle of radius C around the leading edge, limits y = ±C, outlet x = L.
-_, geo = create_geofile(airfoil("sd7003s"), divs, DomainInfo(dimension = 2, AoA = 4.0, C = 8.0, L = 10.0), bl)
+geo = create_geofile(airfoil("sd7003s"), divs, DomainInfo(dimension = 2, AoA = 4.0, C = 8.0, L = 10.0), bl)
 println(basename(create_msh(geo)), ": ", element_counts(joinpath(out, "sd7003s_2D.msh")))
 
 # 4. Straight inlet: the rectangle [-C, L] × [-C, C], or [x, L] × [-y, y] with the top inlet corner (x, y).
 #    NACA6422.csv has a blunt trailing edge: one more block behind its base, with Edge nodes across.
 info = DomainInfo(dimension = 2, elements = :tri, inlet_shape = :straight, inlet_corner = (-3.0, 2.0))
-_, geo = create_geofile(airfoil("NACA6422"), divs, info, BoundaryLayer(H_levels = 0.3, N_levels = 30, G = 1.12))   # thick, cambered: a thicker band
+geo = create_geofile(airfoil("NACA6422"), divs, info, BoundaryLayer(H_levels = 0.3, N_levels = 30, G = 1.12))   # thick, cambered: a thicker band
 println(basename(create_msh(geo)), ": ", element_counts(joinpath(out, "NACA6422_2D.msh")))
 
 # 5. 3D: the 2D mesh extruded over the span Hz (in chords) in Nz layers, hexahedra (or tetrahedra), periodic in z.
 #    The faces z = 0 and z = Hz are the groups zm and zp.
 info3 = DomainInfo(dimension = 3, AoA = 6.0, Hz = 0.2, elements = :hex)
-_, geo3 = create_geofile(airfoil("E387"), divs, info3, bl)
+geo3 = create_geofile(airfoil("E387"), divs, info3, bl)
 msh3 = create_msh(geo3)
 model = GmshDiscreteModel(msh3)
 println(basename(msh3), ": ", element_counts(msh3), ", tags ", get_face_labeling(model).tag_to_name)

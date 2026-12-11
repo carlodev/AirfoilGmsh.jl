@@ -30,7 +30,7 @@ mktempdir() do dir
     @testset "one entity per physical group" begin
         for (d, cells, boundary) in ((2, :quad, ["airfoil", "inlet", "outlet", "limits"]),
                                      (3, :hex, ["airfoil", "inlet", "outlet", "limits", "zm", "zp"]))
-            _, geo = create_geofile(csv, EXPORT_DIVS, DomainInfo(dimension = d, elements = cells, Hz = 0.01), EXPORT_BL)
+            geo = create_geofile(csv, EXPORT_DIVS, DomainInfo(dimension = d, elements = cells, Hz = 0.01), EXPORT_BL)
             msh = create_msh(geo)
             grouped = joinpath(dir, "grouped_$(d)D.msh")
             labels = group_physical_entities(msh, grouped)
@@ -64,7 +64,7 @@ mktempdir() do dir
     end
 
     @testset "export_cgns" begin
-        _, geo = create_geofile(csv, EXPORT_DIVS, DomainInfo(dimension = 3, elements = :hex, Hz = 0.01), EXPORT_BL)
+        geo = create_geofile(csv, EXPORT_DIVS, DomainInfo(dimension = 3, elements = :hex, Hz = 0.01), EXPORT_BL)
         msh = create_msh(geo)
         @test_throws ArgumentError export_cgns(msh; gmsh_exe = "no_such_gmsh_executable")
         @test_throws ArgumentError export_cgns(joinpath(dir, "missing.msh"))

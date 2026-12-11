@@ -5,6 +5,15 @@
 AirfoilGmsh is now meshing only, built on [AirfoilTools](https://github.com/carlodev/AirfoilTools.jl). AirfoilTools
 reads and writes the coordinates, finds the trailing and leading edge, and holds the CST airfoils.
 
+### New
+
+- **Meshing from memory.** `create_geofile` takes an `AirfoilPoints` or an AirfoilTools design (`CSTDesign`, ...)
+  as well as a CSV file: nothing is read or written but the `.geo`. Its mesh is the mesh of the same points read
+  from a CSV file.
+- `create_geofile(...; dir, name)` writes `<dir>/<name>_2D.geo` (and so on). For a CSV file the defaults are its
+  folder and its name, as before; for points and designs the current folder and the airfoil name (`"airfoil"` if it
+  has none). `dir` is made if needed.
+
 ### Changed
 
 - **The airfoil is read by AirfoilTools** (`AirfoilPoints`).
@@ -25,6 +34,8 @@ reads and writes the coordinates, finds the trailing and leading edge, and holds
 
 ### Breaking changes
 
+- `create_geofile` returns the path of the `.geo` file, instead of the closed stream it was written with and the
+  path: `_, geo = create_geofile(...)` becomes `geo = create_geofile(...)`.
 - AirfoilGmsh's own `AirfoilPoints` (a Selig matrix with leading- and trailing-edge indices) is replaced by
   AirfoilTools' type of the same name, see above. Its fields `coordinates`, `num`, `leading_edge` and
   `trailing_edge` are gone.

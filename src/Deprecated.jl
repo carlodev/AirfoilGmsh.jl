@@ -49,7 +49,7 @@ function increase_resolution_airfoil(filename::AbstractString, N::Integer; dz::R
                  "from AirfoilTools", :increase_resolution_airfoil)
     fit = CSTDesign(AirfoilPoints(read_airfoil(filename)...), n_upper, n_lower; dz, N1, N2)
     d = CSTDesign(fit, N)
-    write_cst && write_airfoil_csv("$(get_airfoil_name(filename))_CST.csv", d.ap)
+    write_cst && write_airfoil_csv(joinpath(dirname(filename), "$(get_airfoil_name(filename))_CST.csv"), d.ap)
     x, y, _ = selig(d.ap)
     return x, y, d.wl, d.wu
 end

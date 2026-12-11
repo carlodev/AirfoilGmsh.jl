@@ -17,7 +17,7 @@ csv = write_airfoil_csv(joinpath(out, "naca0012.csv"), naca4("0012"; n = 150)...
 divs = DomainMeshDivisions(Inlet = DomainDivision(60, 1.0), Vertical = DomainDivision(60, 1.08), Shear = DomainDivision(60, 1.06),
                            Airfoil_Top = DomainDivision(150, 1.0), Airfoil_Bottom = DomainDivision(150, 1.0))
 info = DomainInfo(dimension = 2, AoA = 0.0, C = 20.0, L = 20.0, elements = :quad)
-_, geo = create_geofile(csv, divs, info, BoundaryLayer(H_levels = 0.2, N_levels = 30, G = 1.1))
+geo = create_geofile(csv, divs, info, BoundaryLayer(H_levels = 0.2, N_levels = 30, G = 1.1))
 model = GmshDiscreteModel(create_msh(geo))
 
 Ω = Triangulation(model)

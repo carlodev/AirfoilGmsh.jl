@@ -20,13 +20,13 @@ csv = write_airfoil_csv(joinpath(out, "naca4412.csv"), naca4("4412")...)
 divs = DomainMeshDivisions(Airfoil_Top = DomainDivision(120, 1.0), Airfoil_Bottom = DomainDivision(80, 1.0),
                            Nz = DomainDivision(8, 1.0))
 info = DomainInfo(dimension = 3, AoA = 4.0, elements = :hex, Hz = 0.2)
-_, geo = create_geofile(csv, divs, info, BoundaryLayer(H_levels = 0.2, N_levels = 40, G = 1.12))
+geo = create_geofile(csv, divs, info, BoundaryLayer(H_levels = 0.2, N_levels = 40, G = 1.12))
 cgns = export_cgns(create_msh(geo); gmsh_exe, output = joinpath(out, "naca4412_3D.cgns"))
 println(basename(cgns))
 
 # 2. A 2D case: STAR-CCM+ makes 2D meshes from a 3D mesh one cell thick (Convert to 2D), so extrude in one layer.
 #    Here the all-quadrilateral hybrid mesh, with its structured boundary layer.
-_, geo = create_geofile(csv, DomainMeshDivisions(divs; Nz = DomainDivision(1, 1.0)),
+geo = create_geofile(csv, DomainMeshDivisions(divs; Nz = DomainDivision(1, 1.0)),
                         DomainInfo(info; Hz = 0.01, hybrid = true, bl_mesh = :structured),
                         BoundaryLayer(H_levels = 0.02, N_levels = 15, G = 1.15), HybridSizes(wake = 0.03, wake_width = 0.15))
 msh = create_msh(geo; output = joinpath(out, "naca4412_one_layer.msh"))

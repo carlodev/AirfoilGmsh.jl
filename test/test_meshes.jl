@@ -5,7 +5,7 @@
 using Gridap, GridapGmsh
 using Gridap.Geometry: get_grid_topology, get_isboundary_face
 using AirfoilGmsh: gmsh, with_gmsh, GeoAirfoil
-using AirfoilTools: CSTDesign
+using AirfoilTools: AirfoilTools, CSTDesign
 
 include("mesh_checks.jl")
 
@@ -59,7 +59,7 @@ function check_mesh(dir, name, cell, args...; label = "")
     csv = copy_airfoil(name, dir)
     info = args[2]
     d = info.dimension
-    _, geo = create_geofile(csv, args...)
+    geo = create_geofile(csv, args...)
     msh = create_msh(geo)
     counts = element_counts(msh)
     @test collect(keys(counts)) == [cell]   # one cell type, as GridapGmsh needs
@@ -136,7 +136,7 @@ mktempdir() do dir
         x, y = naca4("0012"; n = 60)
         csv = write_airfoil_csv(joinpath(dir, "chord2.csv"), 2 .* x, 2 .* y)
         H = 0.6
-        _, geo = create_geofile(csv, DIVS, DomainInfo(dimension = 2, chord = 2.0, AoA = 8.0, C = 12.0, L = 12.0),
+        geo = create_geofile(csv, DIVS, DomainInfo(dimension = 2, chord = 2.0, AoA = 8.0, C = 12.0, L = 12.0),
                                 BoundaryLayer(H_levels = H, N_levels = 10, G = 1.1))
         points = with_gmsh() do
             gmsh.open(geo)
@@ -177,7 +177,7 @@ mktempdir() do dir
 
     @testset "parameters of the .geo" begin
         csv = copy_airfoil("sd7003s", dir)
-        _, geo = create_geofile(csv, DIVS, DomainInfo(dimension = 2), BL_STRUCTURED)
+        geo = create_geofile(csv, DIVS, DomainInfo(dimension = 2), BL_STRUCTURED)
         base = element_counts(create_msh(geo))["Quadrilateral"]
         # the angle of attack: the trailing edge (1, 0) turns to (cos α, -sin α)
         msh = create_msh(geo; params = Dict("AoA" => 10.0), output = joinpath(dir, "aoa10.msh"))
@@ -209,12 +209,41 @@ mktempdir() do dir
     @testset "from coordinates to mesh" begin
         # NACA 4-digit and CST airfoils written as CSV mesh like any other
         csv = write_airfoil_csv(joinpath(dir, "naca2412.csv"), naca4("2412"; n = 60)...)
-        _, geo = create_geofile(csv, DIVS, DomainInfo(dimension = 2, AoA = 3.0), BL_STRUCTURED)
+        geo = create_geofile(csv, DIVS, DomainInfo(dimension = 2, AoA = 3.0), BL_STRUCTURED)
         @test haskey(element_counts(create_msh(geo)), "Quadrilateral")
         write_airfoil_csv(joinpath(dir, "blunt_CST.csv"),
                           CSTDesign([0.17, 0.20, 0.22, 0.18, 0.20, 0.15], [-0.17, -0.10, -0.12, -0.05], 200; dz = 0.004).ap)
-        _, geo = create_geofile(joinpath(dir, "blunt_CST.csv"), DIVS,
+        geo = create_geofile(joinpath(dir, "blunt_CST.csv"), DIVS,
                                 DomainInfo(dimension = 2, elements = :quad, hybrid = true, bl_mesh = :structured), BL_HYBRID, SIZES)
         @test collect(keys(element_counts(create_msh(geo)))) == ["Quadrilateral"]
+    end
+
+    @testset "in memory, as from a CSV file" begin
+        # the mesh of AirfoilPoints is the mesh of the same points read from a CSV file: the same .geo, the same nodes
+        "The nodes and the elements of every dimension of a .msh file."
+        function mesh_data(msh)
+            with_gmsh() do
+                gmsh.open(msh)
+                _, xyz, _ = gmsh.model.mesh.getNodes()
+                xyz, [gmsh.model.mesh.getElements(d)[3] for d in 0:2]
+            end
+        end
+        ap = AirfoilPoints(naca4("0012"; n = 60)...)
+        csv = write_airfoil_csv(joinpath(dir, "naca0012.csv"), ap)
+        mem = joinpath(dir, "memory")
+        for (info, args) in ((DomainInfo(dimension = 2, AoA = 4.0), (BL_STRUCTURED,)),
+                             (DomainInfo(dimension = 2, elements = :quad, hybrid = true, bl_mesh = :structured), (BL_HYBRID, SIZES)))
+            from_csv = create_geofile(csv, DIVS, info, args...)
+            in_memory = create_geofile(ap, DIVS, info, args...; dir = mem, name = "naca0012")
+            @test dirname(in_memory) == mem && basename(in_memory) == basename(from_csv)
+            @test read(in_memory, String) == read(from_csv, String)
+            # the structured mesh is deterministic (an unstructured one need not be, from run to run)
+            info.hybrid || @test mesh_data(create_msh(in_memory)) == mesh_data(create_msh(from_csv))
+        end
+        # a design is meshed from its points
+        d = CSTDesign([0.17, 0.20, 0.22, 0.18, 0.20, 0.15], [-0.17, -0.10, -0.12, -0.05], 200; dz = 0.004)
+        info = DomainInfo(dimension = 2, elements = :quad, hybrid = true, bl_mesh = :structured)
+        @test read(create_geofile(d, DIVS, info, BL_HYBRID, SIZES; dir = mem, name = "cst"), String) ==
+              read(create_geofile(AirfoilTools.airfoil_points(d), DIVS, info, BL_HYBRID, SIZES; dir = mem, name = "cst"), String)
     end
 end

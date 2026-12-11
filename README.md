@@ -60,7 +60,7 @@ GUI, use [Gmsh](https://gmsh.info) itself, or `gmsh_jll`: `using gmsh_jll; run(`
 using AirfoilGmsh
 
 csv = write_airfoil_csv("naca0012.csv", naca4("0012")...)   # or any airfoil CSV, see below
-_, geo = create_geofile(csv, DomainInfo(dimension = 2, AoA = 4.0))     # -> naca0012_2D.geo
+geo = create_geofile(csv, DomainInfo(dimension = 2, AoA = 4.0))     # -> naca0012_2D.geo
 msh = create_msh(geo)                                                  # -> naca0012_2D.msh
 element_counts(msh)                                                    # Dict("Quadrilateral" => 36180)
 ```
@@ -217,7 +217,7 @@ the mesh uses are written. `create_msh` overrides them at meshing time, so one `
 sweep or a mesh-convergence study:
 
 ```julia
-_, geo = create_geofile("naca0012.csv", DomainInfo(dimension = 2))
+geo = create_geofile("naca0012.csv", DomainInfo(dimension = 2))
 for α in 0:2:12
     create_msh(geo; params = Dict("AoA" => α), output = "naca0012_AoA$α.msh")
 end
@@ -287,13 +287,13 @@ ENV["AIRFOILGMSH_GMSH"] = "C:/gmsh-4.15.1-Windows64/gmsh.exe"      # or export_c
 csv = write_airfoil_csv("naca4412.csv", naca4("4412")...)
 
 # 3D: hexahedra over a span of 0.2 chords
-_, geo = create_geofile(csv, DomainMeshDivisions(Nz = DomainDivision(8, 1.0)),
+geo = create_geofile(csv, DomainMeshDivisions(Nz = DomainDivision(8, 1.0)),
                         DomainInfo(dimension = 3, AoA = 4.0, elements = :hex, Hz = 0.2),
                         BoundaryLayer(H_levels = 0.2, N_levels = 40, G = 1.12))
 export_cgns(create_msh(geo))                                        # -> naca4412_3D.cgns
 
 # 2D: the all-quad hybrid mesh, one cell thick
-_, geo = create_geofile(csv, DomainMeshDivisions(Nz = DomainDivision(1, 1.0)),
+geo = create_geofile(csv, DomainMeshDivisions(Nz = DomainDivision(1, 1.0)),
                         DomainInfo(dimension = 3, AoA = 4.0, elements = :hex, Hz = 0.01,
                                    hybrid = true, bl_mesh = :structured),
                         BoundaryLayer(H_levels = 0.02, N_levels = 15, G = 1.15))
@@ -315,8 +315,10 @@ group before saving it as CGNS, then names the boundaries. The
 
 ## Options
 
-`create_geofile(csv, divisions, domain, boundary_layer, [sizes])` takes the airfoil CSV file and the option sets
-below, `HybridSizes` only for a hybrid mesh. A single option set also works, e.g. `create_geofile(csv, domain)`; the
+`create_geofile(airfoil, divisions, domain, boundary_layer, [sizes]; dir, name)` takes the airfoil (a CSV file, an
+`AirfoilPoints` or an AirfoilTools design) and the option sets below, `HybridSizes` only for a hybrid mesh, and
+returns the path of the `.geo`: next to the CSV file, or in the current folder, unless `dir` and `name` say
+otherwise. A single option set also works, e.g. `create_geofile(csv, domain)`; the
 others keep their defaults. Each option set has a keyword constructor and a copy-with-changes constructor, e.g.
 `DomainInfo(info; AoA = 8.0)`.
 

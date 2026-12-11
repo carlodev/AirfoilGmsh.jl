@@ -15,7 +15,7 @@ end
 @testset "sharp and blunt trailing edges" begin
     a = GeoAirfoil(joinpath(DATA, "sd7003s.csv"), 1.0)
     @test is_sharp(a) && a.te == [1]
-    @test a.name == get_airfoil_name(joinpath(DATA, "sd7003s.csv")) == joinpath(DATA, "sd7003s")
+    @test a.name == get_airfoil_name(joinpath(DATA, "sd7003s.csv")) == "sd7003s"   # without the folder
     b = GeoAirfoil(joinpath(DATA, "NACA6422.csv"), 1.0)
     @test !is_sharp(b) && b.te == [1, b.num]
     # n0012.csv has a trailing-edge gap of 0.25 % of the chord: below 0.5 % it is closed (sharp)

@@ -21,6 +21,6 @@ end
 # The Re = 2e5 band around a NACA 4412: its first cell, H (G - 1) / (G^(N - 1) - 1), is the h0 above.
 bl = BoundaryLayer(2e5, H)
 csv = write_airfoil_csv(joinpath(out, "naca4412.csv"), naca4("4412")...)
-_, geo = create_geofile(csv, DomainMeshDivisions(), DomainInfo(dimension = 2), bl)
+geo = create_geofile(csv, DomainMeshDivisions(), DomainInfo(dimension = 2), bl)
 println(bl)
 println("meshed ", basename(create_msh(geo)))

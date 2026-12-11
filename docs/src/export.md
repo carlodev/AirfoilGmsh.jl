@@ -35,7 +35,7 @@ STAR-CCM+ imports volume meshes, so mesh with `dimension = 3`.
 - **For a 3D case**, extrude over the span as usual:
   ```julia
   csv = write_airfoil_csv("naca4412.csv", naca4("4412")...)
-  _, geo = create_geofile(csv, DomainMeshDivisions(Nz = DomainDivision(8, 1.0)),
+  geo = create_geofile(csv, DomainMeshDivisions(Nz = DomainDivision(8, 1.0)),
                           DomainInfo(dimension = 3, AoA = 4.0, elements = :hex, Hz = 0.2),
                           BoundaryLayer(H_levels = 0.2, N_levels = 40, G = 1.12))
   msh = create_msh(geo)
@@ -43,7 +43,7 @@ STAR-CCM+ imports volume meshes, so mesh with `dimension = 3`.
 - **For a 2D case**, mesh one cell thick: STAR-CCM+ makes 2D meshes from 3D meshes with *Mesh > Convert to 2D*.
   It uses the boundary in the plane z = 0, which is `zm`. Here is the all-quadrilateral hybrid mesh as an example:
   ```julia
-  _, geo = create_geofile(csv, DomainMeshDivisions(Nz = DomainDivision(1, 1.0)),
+  geo = create_geofile(csv, DomainMeshDivisions(Nz = DomainDivision(1, 1.0)),
                           DomainInfo(dimension = 3, AoA = 4.0, elements = :hex, Hz = 0.01,
                                      hybrid = true, bl_mesh = :structured),
                           BoundaryLayer(H_levels = 0.02, N_levels = 15, G = 1.15))

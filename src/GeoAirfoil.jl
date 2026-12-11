@@ -4,9 +4,12 @@
 # The chord of the points (AirfoilTools.chord: LE to TE midpoint) must match DomainInfo(chord = ...) within this
 const CHORD_RTOL = 1e-2
 
+# What create_geofile meshes: a CSV file, or the points themselves (a design is meshed from its points)
+const AirfoilSource = Union{AbstractString,AirfoilPoints}
+
 """
     GeoAirfoil(ap::AirfoilPoints, chord, name = airfoil_name(ap))
-    GeoAirfoil(filename, chord)
+    GeoAirfoil(filename, chord, name = <file name without .csv>)
 
 The airfoil as the `.geo` file writes it (internal), as [`GeoFile`](@ref AirfoilGmsh.GeoFile) is the `.geo` file. It
 is built from the points `ap` of AirfoilTools, which finds the orientation and the trailing and leading edge;
@@ -19,7 +22,7 @@ is built from the points `ap` of AirfoilTools, which finds the orientation and t
 - `i_le::Int`: the leading edge of AirfoilTools, the only split into the upper and the lower surface;
 - `le_spline::Vector{Int}`: the two points, upper then lower, nearest to x = 0.07 `chord`, which bound the
   leading-edge spline of the mesh, see [`findLE`](@ref);
-- `name::String`: the name the `.geo` is written under (for a file: its name without `.csv`, folder included);
+- `name::String`: the airfoil name, which the `.geo` file is named after (for a file: its name without `.csv`);
 - `chord::Float64`: the chord, `DomainInfo(chord = ...)`. The chord of `ap` must match it within 1 %.
 """
 struct GeoAirfoil
@@ -45,8 +48,8 @@ function GeoAirfoil(ap::AirfoilPoints, chord::Real, name::AbstractString = airfo
     return GeoAirfoil(P, num, sharp ? [1] : [1, num], i_le, findLE(c, P), String(name), c)
 end
 
-GeoAirfoil(filename::AbstractString, chord::Real) =
-    GeoAirfoil(AirfoilPoints(read_airfoil(filename)...), chord, get_airfoil_name(filename))
+GeoAirfoil(filename::AbstractString, chord::Real, name::AbstractString = get_airfoil_name(filename)) =
+    GeoAirfoil(AirfoilPoints(read_airfoil(filename)...), chord, name)
 
 "Whether the trailing edge of the mesh airfoil is sharp (one point) rather than blunt (two points)."
 is_sharp(a::GeoAirfoil) = length(a.te) == 1
@@ -54,11 +57,11 @@ is_sharp(a::GeoAirfoil) = length(a.te) == 1
 """
     get_airfoil_name(filename)
 
-The name of the airfoil in the CSV file `filename`: the file name without its `.csv` extension (and with its folder).
+The name of the airfoil in the CSV file `filename`: the file name without its folder and its `.csv` extension.
 """
 function get_airfoil_name(filename::AbstractString)
     endswith(filename, ".csv") || throw(ArgumentError("the airfoil file must be a .csv file, got \"$filename\""))
-    return String(filename[1:end-4])
+    return String(basename(filename)[1:end-4])
 end
 
 """

@@ -31,18 +31,18 @@ divs = DomainMeshDivisions(Airfoil_Top = DomainDivision(120, 1.0), Airfoil_Botto
 # 4. 2D, triangles. With quadrilaterals the boundary-layer field leaves a few triangles, which GridapGmsh cannot
 #    read: use the structured band of example 5 for all-quad meshes.
 info = DomainInfo(dimension = 2, AoA = 4.0, elements = :tri, hybrid = true)
-_, geo = create_geofile(csv, divs, info, bl, sizes)              # -> output/sd7003s_2D_hybrid.geo
+geo = create_geofile(csv, divs, info, bl, sizes)              # -> output/sd7003s_2D_hybrid.geo
 msh = create_msh(geo)
 println(basename(msh), ": ", element_counts(msh))
 
 # 5. The same with a straight inlet, the rectangle [-4, 6] × [-3, 3]: the box then reaches it at upstream_length = 4.
 info_s = DomainInfo(dimension = 2, AoA = 4.0, elements = :tri, hybrid = true, inlet_shape = :straight, inlet_corner = (-4.0, 3.0))
-_, geo_s = create_geofile(csv, divs, info_s, bl, HybridSizes(sizes; upstream_length = 4.0))
+geo_s = create_geofile(csv, divs, info_s, bl, HybridSizes(sizes; upstream_length = 4.0))
 println(basename(create_msh(geo_s; output = joinpath(out, "sd7003s_2D_hybrid_straight.msh"))))
 
 # 6. 3D: tetrahedra, periodic in z.
 info3 = DomainInfo(dimension = 3, AoA = 4.0, Hz = 0.2, elements = :tetra, hybrid = true)
-_, geo3 = create_geofile(csv, divs, info3, bl, sizes)            # -> output/sd7003s_3D_hybrid.geo
+geo3 = create_geofile(csv, divs, info3, bl, sizes)            # -> output/sd7003s_3D_hybrid.geo
 msh3 = create_msh(geo3)
 model = GmshDiscreteModel(msh3)
 println(basename(msh3), ": ", element_counts(msh3), ", tags ", get_face_labeling(model).tag_to_name)

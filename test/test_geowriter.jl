@@ -47,7 +47,6 @@ mktempdir() do dir
         g = GeoFile()
         point!(g, 0, 0)
         f = joinpath(dir, "t.geo")
-        io = save(g, f)
-        @test !isopen(io) && read(f, String) == "Point(1) = {0, 0, 0};\n"
+        @test save(g, f) == f && read(f, String) == "Point(1) = {0, 0, 0};\n"
     end
 end

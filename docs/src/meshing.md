@@ -2,14 +2,24 @@
 
 ## From `.geo` to `.msh`
 
-[`create_geofile`](@ref) writes the `.geo` next to the CSV file and returns its name. The name records the
-dimension and the kind of mesh, for example `naca0012_2D.geo` or `sd7003s_3D_hybrid.geo`.
+[`create_geofile`](@ref) writes the `.geo` next to the CSV file and returns its path. The name records the
+dimension and the kind of mesh, for example `naca0012_2D.geo` or `sd7003s_3D_hybrid.geo`. The keywords `dir` and
+`name` put it elsewhere: `create_geofile(csv, info; dir = "meshes", name = "wing")` writes `meshes/wing_2D.geo`.
+
+The airfoil can also be given in memory, as AirfoilTools' `AirfoilPoints` or an AirfoilTools design (a
+`CSTDesign`, for example): nothing is read or written but the `.geo`, which goes to the current folder (or `dir`),
+named after the airfoil (or `name`). The mesh is the one of the same points read from a CSV file:
+
+```julia
+ap = AirfoilPoints(naca4("0012")...)
+geo = create_geofile(ap, DomainInfo(dimension = 2); dir = "work", name = "naca0012")   # work/naca0012_2D.geo
+```
 
 [`create_msh`](@ref) meshes it with the Gmsh library that comes with the package and writes the mesh in the Gmsh 4
 format that GridapGmsh reads:
 
 ```julia
-_, geo = create_geofile("naca0012.csv", DomainInfo(dimension = 2))
+geo = create_geofile("naca0012.csv", DomainInfo(dimension = 2))
 msh = create_msh(geo)                          # naca0012_2D.msh
 element_counts(msh)                            # Dict("Quadrilateral" => ...)
 ```

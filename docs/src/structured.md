@@ -43,7 +43,7 @@ divs = DomainMeshDivisions(
     Airfoil_Bottom = DomainDivision(70, 1.0),
 )
 bl = BoundaryLayer(H_levels = 0.2, N_levels = 30, G = 1.12)
-_, geo = create_geofile("naca4412.csv", divs, DomainInfo(dimension = 2, AoA = 4.0), bl)
+geo = create_geofile("naca4412.csv", divs, DomainInfo(dimension = 2, AoA = 4.0), bl)
 create_msh(geo)
 ```
 

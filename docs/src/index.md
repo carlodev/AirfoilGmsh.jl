@@ -46,7 +46,7 @@ AirfoilGmsh requires Julia 1.10 or later.
 using AirfoilGmsh
 
 csv = write_airfoil_csv("naca0012.csv", naca4("0012")...)              # or any airfoil CSV
-_, geo = create_geofile(csv, DomainInfo(dimension = 2, AoA = 4.0))     # -> naca0012_2D.geo
+geo = create_geofile(csv, DomainInfo(dimension = 2, AoA = 4.0))     # -> naca0012_2D.geo
 msh = create_msh(geo)                                                  # -> naca0012_2D.msh
 element_counts(msh)                                                    # Dict("Quadrilateral" => 36180)
 ```

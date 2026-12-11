@@ -20,12 +20,12 @@ divs = DomainMeshDivisions(Airfoil_Top = DomainDivision(120, 1.0), Airfoil_Botto
 #    (curv_turn_deg), from the nose to the airfoil spacing.
 sizes = HybridSizes(farfield = 0.5, wake = 0.04, wake_width = 0.15, strip_length = 0.5, curv_turn_deg = 5.0)
 info = DomainInfo(dimension = 2, AoA = 4.0, elements = :quad, hybrid = true, bl_mesh = :structured)
-_, geo = create_geofile(airfoil("sd7003s"), divs, info, bl, sizes)
+geo = create_geofile(airfoil("sd7003s"), divs, info, bl, sizes)
 msh = create_msh(geo)
 println(basename(msh), ": ", element_counts(msh))                     # only quadrilaterals
 
 # 2. A blunt trailing edge: one more block of the wake strip behind the base.
-_, geo = create_geofile(airfoil("NACA6422"), divs, info, bl, sizes)
+geo = create_geofile(airfoil("NACA6422"), divs, info, bl, sizes)
 println(basename(create_msh(geo)), ": ", element_counts(joinpath(out, "NACA6422_2D_hybrid.msh")))
 
 # 3. upstream_mesh = :structured: the upstream box is a structured strip y = y_LE ± upstream_width from the inlet to
@@ -34,13 +34,13 @@ println(basename(create_msh(geo)), ": ", element_counts(joinpath(out, "NACA6422_
 #    upstream_length at least the distance from the leading edge to it (3 for the corner (-3, 2)).
 sizes_up = HybridSizes(sizes; upstream = 0.04, upstream_length = 3.0, upstream_width = 0.3, upstream_gap = 0.5)
 info_up = DomainInfo(info; upstream_mesh = :structured, inlet_shape = :straight, inlet_corner = (-3.0, 2.0))
-_, geo_up = create_geofile(airfoil("sd7003s"), divs, info_up, bl, sizes_up)
+geo_up = create_geofile(airfoil("sd7003s"), divs, info_up, bl, sizes_up)
 msh_up = create_msh(geo_up; output = joinpath(out, "sd7003s_2D_hybrid_upstream.msh"))
 println(basename(msh_up), ": ", element_counts(msh_up))
 
 # 4. 3D: hexahedra, periodic in z.
 info3 = DomainInfo(info_up; dimension = 3, Hz = 0.2, elements = :hex)
-_, geo3 = create_geofile(airfoil("sd7003s"), divs, info3, bl, sizes_up)
+geo3 = create_geofile(airfoil("sd7003s"), divs, info3, bl, sizes_up)
 msh3 = create_msh(geo3)
 model = GmshDiscreteModel(msh3)
 println(basename(msh3), ": ", element_counts(msh3), ", tags ", get_face_labeling(model).tag_to_name)

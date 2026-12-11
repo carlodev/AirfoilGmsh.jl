@@ -16,7 +16,7 @@ the physical groups `airfoil`, `inlet`, `outlet`, `limits` (and `zm`, `zp` in 3D
 """
 module AirfoilGmsh
 
-using AirfoilTools: AirfoilTools, AirfoilPoints, CSTDesign, airfoil_name, cst_basis, selig
+using AirfoilTools: AirfoilTools, AirfoilPoints, AirfoilDesign, CSTDesign, airfoil_name, airfoil_points, cst_basis, selig
 using Gmsh: gmsh
 
 # Options of create_geofile
